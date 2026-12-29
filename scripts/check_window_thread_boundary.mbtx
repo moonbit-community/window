@@ -1,0 +1,325 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = match @env.current_dir() {
+    Some(d) => d
+    None => "."
+  }
+  while true {
+    if @fs.exists("\{dir}/moon.work") && @fs.exists("\{dir}/modules/window") {
+      return dir
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir || parent.length() == 0 {
+      return "."
+    }
+    dir = parent
+  }
+  "."
+}
+
+///|
+async fn is_regular_file(file_path : String) -> Bool {
+  if !@fs.exists(file_path) {
+    return false
+  }
+  @fs.kind(file_path, follow_symlink=true) == Regular
+}
+
+///|
+fn is_ident_char(ch : Char) -> Bool {
+  (ch >= 'a' && ch <= 'z') ||
+  (ch >= 'A' && ch <= 'Z') ||
+  (ch >= '0' && ch <= '9') ||
+  ch == '_'
+}
+
+///|
+fn read_leading_ident(view : StringView) -> String {
+  let buf = StringBuilder()
+  for ch in view {
+    if is_ident_char(ch) {
+      buf.write_char(ch)
+    } else {
+      break
+    }
+  }
+  buf.to_string()
+}
+
+///|
+fn is_mirrored_on_main_method(line : StringView) -> Bool {
+  let rest = if line.strip_prefix("pub fn Window::") is Some(r) {
+    r
+  } else if line.strip_prefix("fn Window::") is Some(r) {
+    r
+  } else {
+    return false
+  }
+  let name = read_leading_ident(rest)
+  if name.length() == 0 || !name.has_suffix("_on_main") {
+    return false
+  }
+  let after_name = rest[name.length():]
+  after_name.has_prefix("(")
+}
+
+///|
+fn split_doc_blocks(source : String) -> Array[String] {
+  let blocks : Array[String] = []
+  let current = StringBuilder()
+  let mut in_block = false
+  for line_view in source.split("\n") {
+    if line_view.has_prefix("///|") {
+      if in_block {
+        blocks.push(current.to_string())
+        current.reset()
+      }
+      in_block = true
+    }
+    if in_block {
+      current.write_stringview(line_view)
+      current.write_char('\n')
+    }
+  }
+  if in_block {
+    blocks.push(current.to_string())
+  }
+  blocks
+}
+
+///|
+fn count_occurrences(text : String, needle : String) -> Int32 {
+  let mut count = 0
+  let mut view = text[:]
+  while view.find(needle) is Some(idx) {
+    count += 1
+    view = view[idx + needle.length():]
+  }
+  count
+}
+
+///|
+fn is_exempt_window_method(name : String) -> Bool {
+  name == "Window" ||
+  name == "id" ||
+  name == "display_handle" ||
+  name == "raw_display_handle" ||
+  name == "window_handle"
+}
+
+///|
+async fn fail_lines(header : String, lines : Array[String]) -> Unit {
+  @stdio.stderr.text.write("\{header}\n")
+  for line in lines {
+    @stdio.stderr.text.write("\{line}\n")
+  }
+  @env.exit(1)
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let window_root = "\{root}/modules/window"
+  let macos_dir = "\{window_root}/macos"
+  let native_path = "\{macos_dir}/native_appkit_main_thread.m"
+  let ffi_path = "\{macos_dir}/ffi.mbt"
+  let window_appkit_path = "\{macos_dir}/window_appkit.mbt"
+  let window_high_level = [
+    "\{macos_dir}/window.mbt",
+    "\{macos_dir}/window_creation.mbt",
+    "\{macos_dir}/window_delegate.mbt",
+    "\{macos_dir}/window_fullscreen.mbt",
+  ]
+
+  let required_seams = [
+    window_appkit_path,
+    "\{macos_dir}/window_creation.mbt",
+    "\{macos_dir}/window_fullscreen.mbt",
+  ]
+  for seam in required_seams {
+    if !is_regular_file(seam) {
+      @stdio.stderr.text.write(
+        "required Window architecture seam is missing: \{seam}\n",
+      )
+      @env.exit(1)
+    }
+  }
+
+  let raw_objc_violations : Array[String] = []
+  let native_adapter_violations : Array[String] = []
+  for file in window_high_level {
+    let text = @fs.read_text(file)
+    let mut line_no = 0
+    for line_view in text.split("\n") {
+      line_no += 1
+      if line_view.contains("appkit_objc_msg_send") ||
+        line_view.contains("objc_runtime_selector_handle") {
+        raw_objc_violations.push("\{file}:\{line_no}:\{line_view}")
+      }
+      if line_view.has_prefix("fn native_window_") {
+        native_adapter_violations.push("\{file}:\{line_no}:\{line_view}")
+      }
+    }
+  }
+  if raw_objc_violations.length() > 0 {
+    fail_lines(
+      "high-level Window modules must not send raw Objective-C messages:", raw_objc_violations,
+    )
+  }
+  if native_adapter_violations.length() > 0 {
+    fail_lines(
+      "native_window adapters must remain in window_appkit.mbt:", native_adapter_violations,
+    )
+  }
+
+  let appkit_text = @fs.read_text(window_appkit_path)
+  let public_adapter_violations : Array[String] = []
+  let mut appkit_line_no = 0
+  for line_view in appkit_text.split("\n") {
+    appkit_line_no += 1
+    if line_view.has_prefix("pub fn ") {
+      public_adapter_violations.push("\{appkit_line_no}:\{line_view}")
+    }
+  }
+  if public_adapter_violations.length() > 0 {
+    fail_lines(
+      "window_appkit.mbt must remain an internal adapter:", public_adapter_violations,
+    )
+  }
+
+  if @fs.exists("\{macos_dir}/window_threading.mbt") {
+    @stdio.stderr.text.write(
+      "Window methods must keep dispatch and implementation in one definition\n",
+    )
+    @env.exit(1)
+  }
+
+  let entries = @fs.readdir(macos_dir, sort=true)
+  let mbt_files : Array[String] = []
+  for entry in entries {
+    if entry.has_suffix(".mbt") {
+      mbt_files.push("\{macos_dir}/\{entry}")
+    }
+  }
+
+  let mirrored_methods : Array[String] = []
+  let dispatch_violations : Array[String] = []
+  for file in mbt_files {
+    let text = @fs.read_text(file)
+    let mut line_no = 0
+    for line_view in text.split("\n") {
+      line_no += 1
+      if is_mirrored_on_main_method(line_view) {
+        mirrored_methods.push("\{file}:\{line_no}:\{line_view}")
+      }
+    }
+    for block in split_doc_blocks(text) {
+      let mut method_name : String? = None
+      for line_view in block.split("\n") {
+        if line_view.strip_prefix("pub fn Window::") is Some(rest) {
+          let name = read_leading_ident(rest)
+          if name.length() > 0 {
+            method_name = Some(name)
+            break
+          }
+        }
+      }
+      if method_name is Some(name) && !is_exempt_window_method(name) {
+        let count = count_occurrences(block, "self.maybe_wait_on_main(") +
+          count_occurrences(block, "self.maybe_wait_on_main_result(")
+        if count != 1 {
+          dispatch_violations.push(
+            "\{file}: Window::\{name} has \{count} main-thread dispatch calls",
+          )
+        }
+      }
+    }
+  }
+
+  if mirrored_methods.length() > 0 {
+    fail_lines(
+      "Window methods must not use one-to-one _on_main mirrors:", mirrored_methods,
+    )
+  }
+  if dispatch_violations.length() > 0 {
+    fail_lines(
+      "every thread-bound public Window method must dispatch exactly once:", dispatch_violations,
+    )
+  }
+
+  let native_text = @fs.read_text(native_path)
+  if !native_text.contains("pthread_main_np()") ||
+    !native_text.contains("dispatch_sync_f(dispatch_get_main_queue()") {
+    @stdio.stderr.text.write(
+      "native Window dispatcher must run directly on main and sync from workers\n",
+    )
+    @env.exit(1)
+  }
+
+  let ffi_text = @fs.read_text(ffi_path)
+  if !ffi_text.contains("#borrow(call_closure, callback)") {
+    @stdio.stderr.text.write(
+      "main-thread FFI trampoline and callback must both be borrowed\n",
+    )
+    @env.exit(1)
+  }
+
+  let callback_lines : Array[String] = []
+  let mut in_bridge = false
+  for line_view in native_text.split("\n") {
+    if !in_bridge &&
+      line_view.contains("static void mbw_invoke_main_thread_call") {
+      in_bridge = true
+    }
+    if in_bridge {
+      callback_lines.push(line_view.to_owned())
+      if line_view.has_prefix("}") {
+        break
+      }
+    }
+  }
+
+  let mut incref_count = 0
+  let mut decref_count = 0
+  let bridge_order : Array[String] = []
+  for line in callback_lines {
+    if line.contains("moonbit_incref(call->closure);") {
+      incref_count += 1
+    }
+    if line.contains("moonbit_decref(call->closure);") {
+      decref_count += 1
+    }
+    if line.contains("moonbit_incref") ||
+      line.contains("moonbit_decref") ||
+      line.contains("call->trampoline") {
+      bridge_order.push(line)
+    }
+  }
+  if incref_count != 1 || decref_count != 1 {
+    @stdio.stderr.text.write(
+      "main-thread callback bridge must locally pin the borrowed closure\n",
+    )
+    @env.exit(1)
+  }
+  let expected_order = [
+    "    moonbit_incref(call->closure);", "    call->trampoline(call->closure);",
+    "    moonbit_decref(call->closure);",
+  ]
+  if bridge_order != expected_order {
+    @stdio.stderr.text.write(
+      "main-thread callback bridge must incref immediately around the trampoline call\n",
+    )
+    @env.exit(1)
+  }
+
+  println("Window thread-boundary check passed")
+}

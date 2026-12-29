@@ -216,13 +216,13 @@ moon run modules/window/examples/window --target native
 Use the repository gate before publishing or committing backend changes:
 
 ```bash
-scripts/check_ci.sh
+moon run --target wasm scripts/check_ci.mbtx
 ```
 
 For the slower upstream-vs-MoonBit example transcript comparison:
 
 ```bash
-RUN_EXAMPLE_TRANSCRIPTS=1 scripts/check_ci.sh
+RUN_EXAMPLE_TRANSCRIPTS=1 moon run --target wasm scripts/check_ci.mbtx
 ```
 
 See the repository's `docs/testing.md` for why the local gate uses

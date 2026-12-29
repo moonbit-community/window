@@ -14,7 +14,7 @@ views can cause invalid memory access that is hard to reproduce.
 
 Current control:
 
-- `scripts/check_ffi_surface.sh` prevents accidental FFI surface growth and
+- `scripts/check_ffi_surface.mbtx` prevents accidental FFI surface growth and
   payload-wrapper regressions.
 - Native lifecycle responsibilities are split by ownership boundary:
   `native_appkit_callbacks.m` owns global MoonBit callback registration and
@@ -105,18 +105,18 @@ callbacks can violate assumptions if queue transitions are not explicit.
 Current control:
 
 - macOS, core, and dpi tests execute through `moon test --release` in
-  `scripts/check_ci.sh`.
+  `scripts/check_ci.mbtx`.
 - Event-loop construction and every run entry point check the process main
   thread before initializing or running `NSApplication`, observers, or run-loop
   state. The cross-platform `with_any_thread` preference cannot bypass this
-  AppKit requirement. `scripts/check_event_loop_thread_boundary.sh` keeps all
+  AppKit requirement. `scripts/check_event_loop_thread_boundary.mbtx` keeps all
   three run entry points behind the shared runtime guard.
 - Public `Window` methods that touch AppKit or mutable window state keep their
   implementation and synchronous main-thread dispatch in one definition at the
   relevant domain implementation site. `dispatch_sync_f` transfers the complete
   operation when called from a worker thread, preserving ordering across compound
   fullscreen, cursor, and IME operations.
-- `scripts/check_window_thread_boundary.sh` rejects one-to-one `_on_main`
+- `scripts/check_window_thread_boundary.mbtx` rejects one-to-one `_on_main`
   mirrors and checks every thread-bound public `Window` method block for exactly
   one synchronous dispatch, in addition to verifying the native dispatch policy.
 - Deferred callback queue mutation is isolated in
@@ -149,7 +149,7 @@ macOS framework arguments.
 
 Current control:
 
-- `scripts/check_ci.sh` uses `moon test --release`, which executes the
+- `scripts/check_ci.mbtx` uses `moon test --release`, which executes the
   framework-linked macOS tests reliably on the local target.
 - `docs/testing.md` documents the debug-runner limitation and the expected
   validation command.
@@ -231,7 +231,7 @@ Current control:
 - Borderless, simple, and exclusive fullscreen behavior lives in
   `macos/window_fullscreen.mbt`; transition storage remains in the focused
   `macos/window_fullscreen_state.mbt` module.
-- `scripts/check_window_thread_boundary.sh` rejects raw Objective-C calls in
+- `scripts/check_window_thread_boundary.mbtx` rejects raw Objective-C calls in
   high-level window modules, native adapter leakage, public adapter methods,
   `_on_main` mirrors, and missing responsibility seams.
 

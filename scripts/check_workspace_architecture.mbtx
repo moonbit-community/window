@@ -1,0 +1,200 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = match @env.current_dir() {
+    Some(d) => d
+    None => "."
+  }
+  while true {
+    if @fs.exists("\{dir}/moon.work") && @fs.exists("\{dir}/modules/window") {
+      return dir
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir || parent.length() == 0 {
+      return "."
+    }
+    dir = parent
+  }
+  "."
+}
+
+///|
+async fn is_regular_file(file_path : String) -> Bool {
+  if !@fs.exists(file_path) {
+    return false
+  }
+  @fs.kind(file_path, follow_symlink=true) == Regular
+}
+
+///|
+async fn fail_msg(msg : String) -> Unit {
+  @stdio.stderr.text.write("\{msg}\n")
+  @env.exit(1)
+}
+
+///|
+async fn collect_files_recursive(
+  dir : String,
+  predicate : (String) -> Bool,
+) -> Array[String] {
+  let result : Array[String] = []
+  let entries = @fs.readdir(dir, sort=true)
+  for name in entries {
+    let full = "\{dir}/\{name}"
+    match @fs.kind(full, follow_symlink=true) {
+      Directory => {
+        let sub = collect_files_recursive(full, predicate)
+        for item in sub {
+          result.push(item)
+        }
+      }
+      Regular => if predicate(name) { result.push(full) }
+      _ => ()
+    }
+  }
+  result
+}
+
+///|
+fn has_legacy_rwh_06(line : StringView) -> Bool {
+  line.has_prefix("pub fn Window::rwh_06") ||
+  line.has_prefix("pub fn EventLoop::rwh_06") ||
+  line.has_prefix("pub fn ActiveEventLoop::rwh_06")
+}
+
+///|
+fn has_integer_handle_surface(line : StringView) -> Bool {
+  let is_handle_fn = line.has_prefix("pub fn Window::window_handle") ||
+    line.has_prefix("pub fn Window::display_handle") ||
+    line.has_prefix("pub fn EventLoop::display_handle") ||
+    line.has_prefix("pub fn ActiveEventLoop::display_handle")
+  is_handle_fn && line.contains("UInt64")
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let window_dir = "\{root}/modules/window"
+  let windowing_dir = "\{root}/modules/windowing"
+
+  let moon_work_path = "\{root}/moon.work"
+  if !is_regular_file(moon_work_path) {
+    fail_msg("moon.work must contain both modules under modules/")
+  }
+  let moon_work = @fs.read_text(moon_work_path)
+  if !moon_work.contains("\"./modules/window\"") ||
+    !moon_work.contains("\"./modules/windowing\"") {
+    fail_msg("moon.work must contain both modules under modules/")
+  }
+
+  if @fs.exists("\{root}/moon.mod") {
+    fail_msg("the workspace root must not also be a MoonBit module")
+  }
+
+  let required_files = [
+    "\{window_dir}/moon.mod",
+    "\{windowing_dir}/moon.mod",
+    "\{windowing_dir}/moon.pkg",
+    "\{windowing_dir}/handle.mbt",
+    "\{windowing_dir}/raw_handle.mbt",
+  ]
+  for file in required_files {
+    if !is_regular_file(file) {
+      fail_msg("missing workspace module file: \{file}")
+    }
+  }
+
+  let window_mod = @fs.read_text("\{window_dir}/moon.mod")
+  if !window_mod.contains("\"Milky2018/windowing@") {
+    fail_msg("window must declare its windowing module dependency")
+  }
+
+  let windowing_manifests = collect_files_recursive(windowing_dir, fn(name) {
+    name == "moon.mod" || name == "moon.pkg"
+  })
+  for manifest in windowing_manifests {
+    let text = @fs.read_text(manifest)
+    if text.contains("\"Milky2018/window/") ||
+      text.contains("\"Milky2018/window@") {
+      fail_msg("windowing must not depend on window")
+    }
+  }
+
+  let macos_dir = "\{window_dir}/macos"
+  let macos_mbt_files = collect_files_recursive(macos_dir, fn(name) {
+    name.has_suffix(".mbt")
+  })
+  let legacy_public_handles : Array[String] = []
+  for file in macos_mbt_files {
+    let text = @fs.read_text(file)
+    let mut line_no = 0
+    for line_view in text.split("\n") {
+      line_no += 1
+      if has_legacy_rwh_06(line_view) {
+        legacy_public_handles.push("\{file}:\{line_no}:\{line_view}")
+      }
+    }
+  }
+  if legacy_public_handles.length() > 0 {
+    @stdio.stderr.text.write(
+      "legacy rwh_06 integer handle methods must not be public:\n",
+    )
+    for item in legacy_public_handles {
+      @stdio.stderr.text.write("\{item}\n")
+    }
+    @env.exit(1)
+  }
+
+  let mbti_path = "\{macos_dir}/pkg.generated.mbti"
+  let mbti_text = @fs.read_text(mbti_path)
+  let integer_handle_surface : Array[String] = []
+  let mut mbti_line_no = 0
+  for line_view in mbti_text.split("\n") {
+    mbti_line_no += 1
+    if has_integer_handle_surface(line_view) {
+      integer_handle_surface.push("\{mbti_line_no}:\{line_view}")
+    }
+  }
+  if integer_handle_surface.length() > 0 {
+    @stdio.stderr.text.write(
+      "public window/display handle methods must use windowing types:\n",
+    )
+    for item in integer_handle_surface {
+      @stdio.stderr.text.write("\{item}\n")
+    }
+    @env.exit(1)
+  }
+
+  let all_macos_files = collect_files_recursive(macos_dir, fn(_) { true })
+  let macos_contents : Array[String] = []
+  for file in all_macos_files {
+    macos_contents.push(@fs.read_text(file))
+  }
+  let required_impls = [
+    "pub impl @windowing.WindowHandleProvider for Window", "pub impl @windowing.HasWindowHandle for Window",
+    "pub impl @windowing.DisplayHandleProvider for Window", "pub impl @windowing.HasDisplayHandle for Window",
+    "pub impl @windowing.HasDisplayHandle for EventLoop", "pub impl @windowing.HasDisplayHandle for ActiveEventLoop",
+  ]
+  for implementation in required_impls {
+    let mut found = false
+    for text in macos_contents {
+      if text.contains(implementation) {
+        found = true
+        break
+      }
+    }
+    if !found {
+      fail_msg("missing windowing implementation: \{implementation}")
+    }
+  }
+
+  println("Workspace architecture check passed")
+}

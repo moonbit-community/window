@@ -1,0 +1,282 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+  "moonbitlang/core/set",
+}
+----
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = match @env.current_dir() {
+    Some(d) => d
+    None => "."
+  }
+  while true {
+    if @fs.exists("\{dir}/moon.work") && @fs.exists("\{dir}/modules/window") {
+      return dir
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir || parent.length() == 0 {
+      return "."
+    }
+    dir = parent
+  }
+  "."
+}
+
+///|
+async fn is_regular_file(file_path : String) -> Bool {
+  if !@fs.exists(file_path) {
+    return false
+  }
+  @fs.kind(file_path, follow_symlink=true) == Regular
+}
+
+///|
+fn is_ident_char(ch : Char) -> Bool {
+  (ch >= 'a' && ch <= 'z') ||
+  (ch >= 'A' && ch <= 'Z') ||
+  (ch >= '0' && ch <= '9') ||
+  ch == '_'
+}
+
+///|
+fn read_leading_ident(view : StringView) -> String {
+  let buf = StringBuilder()
+  for ch in view {
+    if is_ident_char(ch) {
+      buf.write_char(ch)
+    } else {
+      break
+    }
+  }
+  buf.to_string()
+}
+
+///|
+fn find_exported_mbw_symbol(line : StringView) -> String? {
+  let mut view = line
+  while view.find("mbw_") is Some(idx) {
+    let candidate = view[idx:]
+    let ident = read_leading_ident(candidate)
+    if ident.length() > 4 {
+      let after = candidate[ident.length():].trim_start()
+      if after.has_prefix("(") {
+        return Some(ident)
+      }
+    }
+    view = candidate[4:]
+  }
+  None
+}
+
+///|
+fn collect_quoted_mbw_symbols(text : String, out : @set.Set[String]) -> Unit {
+  let mut view = text[:]
+  while view.find("\"mbw_") is Some(idx) {
+    let inner = view[idx + 1:]
+    let ident = read_leading_ident(inner)
+    if ident.length() > 4 {
+      let after = inner[ident.length():]
+      if after.has_prefix("\"") {
+        out.insert(ident)
+      }
+    }
+    view = inner[4:]
+  }
+}
+
+///|
+fn set_to_sorted_array(items : @set.Set[String]) -> Array[String] {
+  let arr : Array[String] = []
+  for item in items {
+    arr.push(item)
+  }
+  arr.sort()
+  arr
+}
+
+///|
+fn set_diff(a : @set.Set[String], b : @set.Set[String]) -> Array[String] {
+  let diff : Array[String] = []
+  for item in a {
+    if !b.contains(item) {
+      diff.push(item)
+    }
+  }
+  diff.sort()
+  diff
+}
+
+///|
+async fn read_allowlist_set(file_path : String) -> @set.Set[String] {
+  let content = @fs.read_text(file_path)
+  let items : @set.Set[String] = @set.Set([])
+  for line_view in content.split("\n") {
+    let trimmed = line_view.trim_end()
+    if trimmed.length() > 0 {
+      items.insert(trimmed.to_owned())
+    }
+  }
+  items
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let window_root = "\{root}/modules/window"
+  let macos_dir = "\{window_root}/macos"
+  let allowlist_path = "\{root}/docs/ffi-export-allowlist.txt"
+  let wrapper_allowlist_path = "\{root}/docs/ffi-native-wrapper-allowlist.txt"
+
+  if !is_regular_file(allowlist_path) {
+    @stdio.stderr.text.write("missing allowlist: \{allowlist_path}\n")
+    @env.exit(1)
+  }
+  if !is_regular_file(wrapper_allowlist_path) {
+    @stdio.stderr.text.write(
+      "missing wrapper allowlist: \{wrapper_allowlist_path}\n",
+    )
+    @env.exit(1)
+  }
+
+  let entries = @fs.readdir(macos_dir, sort=true)
+  let current_exports_set : @set.Set[String] = @set.Set([])
+  for entry in entries {
+    if entry.has_prefix("native_") &&
+      (entry.has_suffix(".m") || entry.has_suffix(".c")) {
+      let text = @fs.read_text("\{macos_dir}/\{entry}")
+      let mut waiting = false
+      for line_view in text.split("\n") {
+        if line_view.contains("MOONBIT_FFI_EXPORT") {
+          waiting = true
+          continue
+        }
+        if waiting {
+          if line_view.trim().length() == 0 {
+            continue
+          }
+          if find_exported_mbw_symbol(line_view) is Some(sym) {
+            current_exports_set.insert(sym)
+            waiting = false
+          }
+        }
+      }
+    }
+  }
+
+  let linked_symbols_set : @set.Set[String] = @set.Set([])
+  for entry in entries {
+    if entry.has_suffix(".mbt") {
+      let text = @fs.read_text("\{macos_dir}/\{entry}")
+      collect_quoted_mbw_symbols(text, linked_symbols_set)
+    }
+  }
+
+  let missing_linked_exports = set_diff(linked_symbols_set, current_exports_set)
+  if missing_linked_exports.length() > 0 {
+    @stdio.stderr.text.write(
+      "MoonBit bindings reference native symbols without MOONBIT_FFI_EXPORT:\n",
+    )
+    for sym in missing_linked_exports {
+      @stdio.stderr.text.write("\{sym}\n")
+    }
+    @env.exit(1)
+  }
+
+  let current_exports = set_to_sorted_array(current_exports_set)
+  let forbidden_payload_exports : Array[String] = []
+  for sym in current_exports {
+    if sym.has_prefix("mbw_input_event_payload_") {
+      forbidden_payload_exports.push(sym)
+    }
+  }
+  if forbidden_payload_exports.length() > 0 {
+    @stdio.stderr.text.write("found forbidden payload export symbol(s):\n")
+    for sym in forbidden_payload_exports {
+      @stdio.stderr.text.write("\{sym}\n")
+    }
+    @env.exit(1)
+  }
+
+  let ffi_text = @fs.read_text("\{macos_dir}/ffi.mbt")
+  let forbidden_payload_bindings : Array[String] = []
+  let mut line_no = 0
+  for line_view in ffi_text.split("\n") {
+    line_no += 1
+    if line_view.contains("native_input_event_payload_") {
+      forbidden_payload_bindings.push("\{line_no}:\{line_view}")
+    }
+  }
+  if forbidden_payload_bindings.length() > 0 {
+    @stdio.stderr.text.write(
+      "found forbidden payload binding(s) in macos/ffi.mbt\n",
+    )
+    for item in forbidden_payload_bindings {
+      @stdio.stderr.text.write("\{item}\n")
+    }
+    @env.exit(1)
+  }
+
+  let allowlist_set = read_allowlist_set(allowlist_path)
+  let new_exports = set_diff(current_exports_set, allowlist_set)
+  if new_exports.length() > 0 {
+    @stdio.stderr.text.write(
+      "found newly introduced native export symbol(s):\n",
+    )
+    for sym in new_exports {
+      @stdio.stderr.text.write("\{sym}\n")
+    }
+    @stdio.stderr.text.write(
+      "update docs/ffi-export-allowlist.txt only after explicit review\n",
+    )
+    @env.exit(1)
+  }
+
+  let removed_exports = set_diff(allowlist_set, current_exports_set)
+  if removed_exports.length() > 0 {
+    @stdio.stderr.text.write("allowlist contains missing export symbol(s):\n")
+    for sym in removed_exports {
+      @stdio.stderr.text.write("\{sym}\n")
+    }
+    @stdio.stderr.text.write(
+      "sync docs/ffi-export-allowlist.txt with current native exports\n",
+    )
+    @env.exit(1)
+  }
+
+  let current_wrappers_set : @set.Set[String] = @set.Set([])
+  for line_view in ffi_text.split("\n") {
+    if line_view.strip_prefix("fn ") is Some(rest) {
+      if rest.has_prefix("native_") {
+        let ident = read_leading_ident(rest)
+        if ident.length() > 7 {
+          let after = rest[ident.length():].trim_start()
+          if after.has_prefix("(") {
+            current_wrappers_set.insert(ident)
+          }
+        }
+      }
+    }
+  }
+
+  let wrapper_allowlist_set = read_allowlist_set(wrapper_allowlist_path)
+  let new_wrappers = set_diff(current_wrappers_set, wrapper_allowlist_set)
+  if new_wrappers.length() > 0 {
+    @stdio.stderr.text.write(
+      "found newly introduced native wrapper function(s) in macos/ffi.mbt:\n",
+    )
+    for wrapper in new_wrappers {
+      @stdio.stderr.text.write("\{wrapper}\n")
+    }
+    @stdio.stderr.text.write(
+      "ffi.mbt should keep only primitive bindings; update wrapper allowlist only after explicit review\n",
+    )
+    @env.exit(1)
+  }
+
+  println("FFI surface check passed")
+}

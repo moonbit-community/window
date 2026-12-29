@@ -1,0 +1,183 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = match @env.current_dir() {
+    Some(d) => d
+    None => "."
+  }
+  while true {
+    if @fs.exists("\{dir}/moon.work") && @fs.exists("\{dir}/modules/window") {
+      return dir
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir || parent.length() == 0 {
+      return "."
+    }
+    dir = parent
+  }
+  "."
+}
+
+///|
+fn extract_block(content : String, matcher : (StringView) -> Bool) -> String {
+  let buf = StringBuilder()
+  let mut capture = false
+  let mut seen = false
+  for line_view in content.split("\n") {
+    if matcher(line_view) {
+      capture = true
+    }
+    if capture && seen && line_view == "///|" {
+      break
+    }
+    if capture {
+      buf.write_stringview(line_view)
+      buf.write_char('\n')
+      seen = true
+    }
+  }
+  buf.to_string()
+}
+
+///|
+async fn require_contains(
+  block_name : String,
+  block : String,
+  expected : String,
+) -> Unit {
+  if !block.contains(expected) {
+    @stdio.stderr.text.write("\{block_name} must call \{expected}\n")
+    @env.exit(1)
+  }
+}
+
+///|
+async fn require_no_appkit(block_name : String, block : String) -> Unit {
+  let forbidden = [
+    "NSScreen", "native_monitor_ns_screen", "appkit_objc", "objc_runtime",
+  ]
+  for token in forbidden {
+    if block.contains(token) {
+      @stdio.stderr.text.write(
+        "\{block_name} must not access AppKit from the caller thread\n",
+      )
+      @env.exit(1)
+    }
+  }
+}
+
+///|
+async fn require_no_objc_primitives(
+  block_name : String,
+  block : String,
+) -> Unit {
+  let forbidden = ["appkit_objc_msg_send", "objc_runtime", "objc_nsstring"]
+  for token in forbidden {
+    if block.contains(token) {
+      @stdio.stderr.text.write(
+        "\{block_name} must delegate AppKit work to the native main-thread helper\n",
+      )
+      @env.exit(1)
+    }
+  }
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let window_root = "\{root}/modules/window"
+  let monitor = @fs.read_text("\{window_root}/macos/monitor.mbt")
+  let ffi = @fs.read_text("\{window_root}/macos/ffi.mbt")
+  let native_appkit = @fs.read_text(
+    "\{window_root}/macos/native_monitor_appkit.m",
+  )
+
+  let refresh_fallback = extract_block(monitor, fn(line) {
+    line.has_prefix("fn native_display_refresh_rate_millihertz")
+  })
+  let available_modes = extract_block(monitor, fn(line) {
+    line.has_prefix("fn available_display_video_modes")
+  })
+  let current_mode = extract_block(monitor, fn(line) {
+    line.has_prefix("fn current_display_video_mode")
+  })
+  let provider_modes = extract_block(monitor, fn(line) {
+    line.contains("MacosMonitorHandleProvider with fn video_modes")
+  })
+  let ns_screen = extract_block(monitor, fn(line) {
+    line.has_prefix("fn native_monitor_ns_screen")
+  })
+  let ffi_ns_screen = extract_block(ffi, fn(line) {
+    line.has_prefix("extern \"C\" fn native_monitor_copy_ns_screen")
+  })
+
+  require_contains(
+    "native_display_refresh_rate_millihertz", refresh_fallback, "native_monitor_display_refresh_rate_millihertz",
+  )
+  require_contains(
+    "available_display_video_modes", available_modes, "native_display_refresh_rate_millihertz",
+  )
+  require_contains(
+    "current_display_video_mode", current_mode, "native_display_refresh_rate_millihertz",
+  )
+  require_contains(
+    "MacosMonitorHandleProvider::video_modes", provider_modes, "available_display_video_modes",
+  )
+  require_contains(
+    "native_monitor_ns_screen", ns_screen, "native_monitor_copy_ns_screen",
+  )
+
+  require_no_appkit("native_display_refresh_rate_millihertz", refresh_fallback)
+  require_no_appkit("available_display_video_modes", available_modes)
+  require_no_appkit("current_display_video_mode", current_mode)
+  require_no_appkit("MacosMonitorHandleProvider::video_modes", provider_modes)
+  require_no_objc_primitives("native_monitor_ns_screen", ns_screen)
+
+  if ns_screen.contains("appkit_objc_wrap_owned_object") {
+    @stdio.stderr.text.write(
+      "native_monitor_ns_screen must receive an owned external object directly from FFI\n",
+    )
+    @env.exit(1)
+  }
+
+  require_contains(
+    "native_monitor_copy_ns_screen FFI", ffi_ns_screen, ") -> NativeObjcObject = \"mbw_monitor_copy_ns_screen\"",
+  )
+
+  if !native_appkit.contains(
+      "MBWObjcOwnedObjectHandle *mbw_monitor_copy_ns_screen(uint32_t display_id)",
+    ) {
+    @stdio.stderr.text.write(
+      "native NSScreen lookup must return the external-object owner type\n",
+    )
+    @env.exit(1)
+  }
+
+  if !native_appkit.contains(
+      "return mbw_objc_owned_object_adopt(context.screen);",
+    ) {
+    @stdio.stderr.text.write(
+      "native NSScreen lookup must adopt the retained object without integer conversion\n",
+    )
+    @env.exit(1)
+  }
+
+  if !native_appkit.contains(
+      "dispatch_sync_f(dispatch_get_main_queue(), &context, mbw_copy_monitor_ns_screen);",
+    ) {
+    @stdio.stderr.text.write(
+      "NSScreen lookup must synchronously dispatch to the AppKit main thread\n",
+    )
+    @env.exit(1)
+  }
+
+  println("Monitor thread-boundary check passed")
+}

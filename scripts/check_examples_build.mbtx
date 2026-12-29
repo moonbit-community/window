@@ -1,0 +1,87 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = match @env.current_dir() {
+    Some(d) => d
+    None => "."
+  }
+  while true {
+    if @fs.exists("\{dir}/moon.work") && @fs.exists("\{dir}/modules/window") {
+      return dir
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir || parent.length() == 0 {
+      return "."
+    }
+    dir = parent
+  }
+  "."
+}
+
+///|
+fn is_main_package(pkg_text : String) -> Bool {
+  let mut view = pkg_text[:]
+  while view.find("\"is-main\"") is Some(idx) {
+    let after_key = view[idx + 9:].trim_start()
+    if after_key.strip_prefix(":") is Some(after_colon) {
+      let after_colon = after_colon.trim_start()
+      if after_colon.has_prefix("true") {
+        return true
+      }
+    }
+    view = view[idx + 9:]
+  }
+  false
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let examples_dir = "\{root}/modules/window/examples"
+  let pkg_files : Array[String] = []
+
+  let top_pkg = "\{examples_dir}/moon.pkg"
+  if @fs.exists(top_pkg) && @fs.kind(top_pkg, follow_symlink=true) == Regular {
+    pkg_files.push(top_pkg)
+  }
+
+  let entries = @fs.readdir(examples_dir, sort=true)
+  for entry in entries {
+    let subdir = "\{examples_dir}/\{entry}"
+    if @fs.kind(subdir, follow_symlink=true) == Directory {
+      let sub_pkg = "\{subdir}/moon.pkg"
+      if @fs.exists(sub_pkg) &&
+        @fs.kind(sub_pkg, follow_symlink=true) == Regular {
+        pkg_files.push(sub_pkg)
+      }
+    }
+  }
+  pkg_files.sort()
+
+  for pkg in pkg_files {
+    let content = @fs.read_text(pkg)
+    if is_main_package(content) {
+      let example = pkg[:pkg.length() - "/moon.pkg".length()].to_owned()
+      let res = @process.run(
+        "moon",
+        ["run", "--build-only", example, "--target", "native"],
+        cwd=root,
+        stdin=Inherit,
+        stdout=Inherit,
+        stderr=Inherit,
+        accepted_exit_code=fn(_) { true },
+      )
+      if res.exit_code != 0 {
+        @env.exit(res.exit_code)
+      }
+    }
+  }
+}

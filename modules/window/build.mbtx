@@ -1,0 +1,82 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+fn parse_moon_mod_name(source : String) -> String? {
+  for line_view in source.split("\n") {
+    let line = line_view.trim()
+    if line.strip_prefix("name") is Some(rest) {
+      let rest = rest.trim_start()
+      if rest.strip_prefix("=") is Some(after_eq) {
+        let after_eq = after_eq.trim_start()
+        if after_eq.strip_prefix("\"") is Some(after_quote) {
+          match after_quote.find("\"") {
+            Some(end_idx) => return Some(after_quote[:end_idx].to_owned())
+            None => ()
+          }
+        }
+      }
+    }
+  }
+  None
+}
+
+///|
+async fn read_module_name() -> String {
+  let moon_mod_path = match @env.get_env_var("MOON_MOD") {
+    Some(path) if path.length() > 0 => path
+    _ => "moon.mod"
+  }
+  if @fs.exists(moon_mod_path) {
+    let source = @fs.read_text(moon_mod_path)
+    if moon_mod_path.has_suffix(".json") {
+      match @json.parse(source) {
+        Object(map) =>
+          match map.get("name") {
+            Some(String(name)) => return name
+            _ => ()
+          }
+        _ => ()
+      }
+    } else if parse_moon_mod_name(source) is Some(name) {
+      return name
+    }
+  }
+  if @fs.exists("moon.mod.json") {
+    let source = @fs.read_text("moon.mod.json")
+    match @json.parse(source) {
+      Object(map) =>
+        match map.get("name") {
+          Some(String(name)) => return name
+          _ => ()
+        }
+      _ => ()
+    }
+  }
+  @stdio.stderr.text.write("failed to determine module name\n")
+  @env.exit(1)
+}
+
+///|
+fn main {
+  let module_name = read_module_name()
+  let macos_package_name = "\{module_name}/macos"
+  let examples_util_package_name = "\{module_name}/examples/util"
+  let macos_framework_flags = "-framework AppKit -framework Foundation -framework CoreGraphics -framework CoreVideo -framework ApplicationServices"
+  let output : Json = {
+    "link_configs": [
+      { "package": macos_package_name, "link_flags": macos_framework_flags },
+      {
+        "package": examples_util_package_name,
+        "link_flags": macos_framework_flags,
+      },
+    ],
+  }
+  println(output.stringify())
+}
