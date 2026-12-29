@@ -109,6 +109,7 @@ async fn command_output(
     inherit_env=false,
     stdout=Collect,
     stderr=Collect,
+    accepted_exit_code=code => code == 0,
   )
   res.stdout_text().trim().to_owned()
 }
@@ -166,6 +167,7 @@ async fn verify_compiler(
     inherit_env=false,
     stdout=Collect,
     stderr=Collect,
+    accepted_exit_code=code => code == 0,
   )
 
   let probe_res = @async.with_timeout_opt(5000, async fn() {
@@ -176,6 +178,7 @@ async fn verify_compiler(
       inherit_env=false,
       stdout=Collect,
       stderr=Collect,
+      accepted_exit_code=code => code == 0,
     )
   })
   if probe_res is None {
@@ -235,6 +238,7 @@ async fn create_moon_home_overlay(
     ["-c", empty_source, "-o", "\{destination_lib}/libmoonbitrun.o"],
     stdout=Inherit,
     stderr=Inherit,
+    accepted_exit_code=code => code == 0,
   )
 }
 
@@ -384,6 +388,7 @@ async fn run_asan_check() -> Unit {
     stdin=Inherit,
     stdout=Inherit,
     stderr=Inherit,
+    accepted_exit_code=code => code == 0,
   )
   let (archive_count, executable_count) = verify_build(build, base_env)
   println("ASan-instrumented native archives: \{archive_count}")

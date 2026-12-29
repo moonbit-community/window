@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "Milky2018/window/core"
 
 import {
@@ -110,9 +110,7 @@ pub fn ActivationPolicy::to_string(Self) -> String
 pub impl Show for ActivationPolicy
 
 #derive(Eq, @debug.Debug)
-pub struct ActivationToken {
-  // private fields
-}
+type ActivationToken
 pub fn ActivationToken::as_raw(Self) -> String
 pub fn ActivationToken::equal(Self, Self) -> Bool
 pub fn ActivationToken::from_raw(String) -> Self
@@ -263,9 +261,7 @@ pub fn CursorIcon::to_repr(Self) -> @debug.Repr
 pub fn CursorIcon::to_string(Self) -> String
 pub impl Show for CursorIcon
 
-pub struct CustomCursor {
-  // private fields
-}
+type CustomCursor
 pub fn CustomCursor::equal(Self, Self) -> Bool
 pub fn CustomCursor::from_native(UInt64, CustomCursorHandle) -> Self
 pub fn CustomCursor::from_raw(UInt64) -> Self
@@ -391,9 +387,7 @@ pub fn Fullscreen::to_string(Self) -> String
 pub impl Show for Fullscreen
 
 #derive(Eq, @debug.Debug)
-pub struct Icon {
-  // private fields
-}
+type Icon
 pub fn Icon::Icon(Bytes, Int32, Int32) -> Self raise BadIcon
 pub fn Icon::equal(Self, Self) -> Bool
 pub fn Icon::height(Self) -> Int32
@@ -421,9 +415,7 @@ pub fn Ime::to_string(Self) -> String
 pub impl Show for Ime
 
 #derive(Eq, @debug.Debug)
-pub struct ImeCapabilities {
-  // private fields
-}
+type ImeCapabilities
 pub fn ImeCapabilities::ImeCapabilities(Bool, Bool, Bool) -> Self
 pub fn ImeCapabilities::all() -> Self
 pub fn ImeCapabilities::cursor_area(Self) -> Bool
@@ -459,9 +451,7 @@ pub fn ImeCursorRange::to_string(Self) -> String
 pub impl Show for ImeCursorRange
 
 #derive(Eq, @debug.Debug)
-pub struct ImeEnableRequest {
-  // private fields
-}
+type ImeEnableRequest
 pub fn ImeEnableRequest::capabilities(Self) -> ImeCapabilities
 pub fn ImeEnableRequest::equal(Self, Self) -> Bool
 pub fn ImeEnableRequest::from_capabilities(ImeCapabilities, ImeRequestData) -> Self?
@@ -475,9 +465,7 @@ pub fn ImeEnableRequest::to_string(Self) -> String
 pub impl Show for ImeEnableRequest
 
 #derive(Eq, @debug.Debug)
-pub struct ImeHint {
-  // private fields
-}
+type ImeHint
 pub fn ImeHint::auto_capitalization() -> Self
 pub fn ImeHint::bits(Self) -> Int32
 pub fn ImeHint::completion() -> Self
@@ -535,9 +523,7 @@ pub fn ImeRequest::to_string(Self) -> String
 pub impl Show for ImeRequest
 
 #derive(Eq, @debug.Debug)
-pub struct ImeRequestData {
-  // private fields
-}
+type ImeRequestData
 pub fn ImeRequestData::cursor_area(Self) -> (@dpi.Position, @dpi.Size)?
 pub fn ImeRequestData::cursor_area_position(Self) -> @dpi.Position?
 pub fn ImeRequestData::cursor_area_size(Self) -> @dpi.Size?
@@ -565,9 +551,7 @@ pub fn ImeRequestData::without_surrounding_text(Self) -> Self
 pub impl Show for ImeRequestData
 
 #derive(Eq, @debug.Debug)
-pub struct ImeSurroundingText {
-  // private fields
-}
+type ImeSurroundingText
 pub fn ImeSurroundingText::ImeSurroundingText(String, Int32, Int32) -> Self raise ImeSurroundingTextError
 pub fn ImeSurroundingText::anchor(Self) -> Int32
 pub fn ImeSurroundingText::cursor(Self) -> Int32
@@ -869,9 +853,7 @@ pub fn KeyLocation::to_string(Self) -> String
 pub impl Show for KeyLocation
 
 #derive(Eq, @debug.Debug)
-pub struct Modifiers {
-  // private fields
-}
+type Modifiers
 pub fn Modifiers::Modifiers(Bool, Bool, Bool, Bool) -> Self
 pub fn Modifiers::alt_key(Self) -> Bool
 pub fn Modifiers::control_key(Self) -> Bool
@@ -910,9 +892,7 @@ pub fn ModifiersKeyState::to_string(Self) -> String
 pub impl Show for ModifiersKeyState
 
 #derive(Eq, @debug.Debug)
-pub struct ModifiersKeys {
-  // private fields
-}
+type ModifiersKeys
 pub fn ModifiersKeys::bits(Self) -> Int32
 pub fn ModifiersKeys::contains(Self, Self) -> Bool
 pub fn ModifiersKeys::equal(Self, Self) -> Bool
@@ -936,9 +916,7 @@ pub fn ModifiersKeys::without(Self, Self) -> Self
 pub impl Show for ModifiersKeys
 
 #derive(Eq, @debug.Debug)
-pub struct ModifiersState {
-  // private fields
-}
+type ModifiersState
 pub fn ModifiersState::alt() -> Self
 pub fn ModifiersState::alt_key(Self) -> Bool
 pub fn ModifiersState::bits(Self) -> Int32
@@ -960,9 +938,7 @@ pub fn ModifiersState::to_string(Self) -> String
 pub fn ModifiersState::union(Self, Self) -> Self
 pub impl Show for ModifiersState
 
-pub struct MonitorHandle {
-  // private fields
-}
+type MonitorHandle
 pub fn MonitorHandle::MonitorHandle(UInt64, String?, @dpi.PhysicalPosition, @dpi.PhysicalSize, Double, VideoMode?, Array[VideoMode]) -> Self
 pub fn MonitorHandle::current_video_mode(Self) -> VideoMode?
 pub fn MonitorHandle::equal(Self, Self) -> Bool
@@ -1389,9 +1365,7 @@ pub fn NativeKeyCode::to_string(Self) -> String
 pub impl Show for NativeKeyCode
 
 #derive(Eq, @debug.Debug)
-pub struct NotSupportedError {
-  // private fields
-}
+type NotSupportedError
 pub fn NotSupportedError::NotSupportedError(String) -> Self
 pub fn NotSupportedError::equal(Self, Self) -> Bool
 pub fn NotSupportedError::not_equal(Self, Self) -> Bool
@@ -1417,9 +1391,7 @@ pub fn OptionAsAlt::to_string(Self) -> String
 pub impl Show for OptionAsAlt
 
 #derive(Eq, @debug.Debug)
-pub struct OsError {
-  // private fields
-}
+type OsError
 pub fn OsError::OsError(String, Int32?, String?) -> Self
 pub fn OsError::code(Self) -> Int32?
 pub fn OsError::domain(Self) -> String?
@@ -1432,9 +1404,7 @@ pub fn OsError::to_string(Self) -> String
 pub impl Show for OsError
 
 #derive(Eq, @debug.Debug)
-pub struct ParentWindow {
-  // private fields
-}
+type ParentWindow
 pub fn ParentWindow::equal(Self, Self) -> Bool
 pub fn ParentWindow::from_raw(@windowing.RawWindowHandle) -> Self
 pub fn ParentWindow::from_window_handle(@windowing.WindowHandle) -> Self raise @windowing.HandleError
@@ -1461,9 +1431,7 @@ pub fn PhysicalKey::to_string(Self) -> String
 pub impl Show for PhysicalKey
 
 #derive(Eq, @debug.Debug)
-pub struct PlatformEventLoopAttributes {
-  // private fields
-}
+type PlatformEventLoopAttributes
 pub fn PlatformEventLoopAttributes::activate_ignoring_other_apps(Self) -> Bool
 pub fn PlatformEventLoopAttributes::activation_policy(Self) -> ActivationPolicy?
 pub fn PlatformEventLoopAttributes::any_thread(Self) -> Bool
@@ -1481,9 +1449,7 @@ pub fn PlatformEventLoopAttributes::with_default_menu(Self, Bool) -> Self
 pub impl Show for PlatformEventLoopAttributes
 
 #derive(Eq, @debug.Debug)
-pub struct PlatformWindowAttributes {
-  // private fields
-}
+type PlatformWindowAttributes
 pub fn PlatformWindowAttributes::accepts_first_mouse(Self) -> Bool
 pub fn PlatformWindowAttributes::borderless_game(Self) -> Bool
 pub fn PlatformWindowAttributes::default() -> Self
@@ -1594,9 +1560,7 @@ pub fn ResizeDirection::to_string(Self) -> String
 pub impl Show for ResizeDirection
 
 #derive(Eq, @debug.Debug)
-pub struct ScreenEdge {
-  // private fields
-}
+type ScreenEdge
 pub fn ScreenEdge::all() -> Self
 pub fn ScreenEdge::bits(Self) -> Int32
 pub fn ScreenEdge::bottom() -> Self
@@ -1766,9 +1730,7 @@ pub fn UserAttentionType::to_string(Self) -> String
 pub impl Show for UserAttentionType
 
 #derive(Eq, @debug.Debug)
-pub struct VideoMode {
-  // private fields
-}
+type VideoMode
 pub fn VideoMode::VideoMode(@dpi.PhysicalSize, Int32?, Int32?) -> Self
 pub fn VideoMode::bit_depth(Self) -> Int32?
 pub fn VideoMode::equal(Self, Self) -> Bool
@@ -1781,9 +1743,7 @@ pub fn VideoMode::to_string(Self) -> String
 pub impl Show for VideoMode
 
 #derive(Eq, @debug.Debug)
-pub struct WindowAttributes {
-  // private fields
-}
+type WindowAttributes
 pub fn WindowAttributes::active(Self) -> Bool
 pub fn WindowAttributes::blur(Self) -> Bool
 pub fn WindowAttributes::clip_children(Self) -> Bool
@@ -1860,9 +1820,7 @@ pub fn WindowAttributes::with_window_level(Self, WindowLevel) -> Self
 pub impl Show for WindowAttributes
 
 #derive(Eq, @debug.Debug)
-pub struct WindowButtons {
-  // private fields
-}
+type WindowButtons
 pub fn WindowButtons::all() -> Self
 pub fn WindowButtons::close(Self) -> Bool
 pub fn WindowButtons::equal(Self, Self) -> Bool
@@ -1915,9 +1873,7 @@ pub fn WindowEvent::to_string(Self) -> String
 pub impl Show for WindowEvent
 
 #derive(Eq, @debug.Debug)
-pub struct WindowId {
-  // private fields
-}
+type WindowId
 pub fn WindowId::equal(Self, Self) -> Bool
 pub fn WindowId::from_raw(Int32) -> Self
 pub fn WindowId::into_raw(Self) -> Int32

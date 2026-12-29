@@ -261,10 +261,10 @@ extern "C" fn native_install_sync_query_callback(
 extern "C" fn native_override_send_event() -> Unit = "mbw_override_send_event"
 
 ///|
-type NativeWindow
+priv type NativeWindow
 
 ///|
-type NotificationObserver
+priv type NotificationObserver
 
 ///|
 impl Debug for NotificationObserver with fn to_repr(_self) {
@@ -272,7 +272,7 @@ impl Debug for NotificationObserver with fn to_repr(_self) {
 }
 
 ///|
-type MainRunLoopObserver
+priv type MainRunLoopObserver
 
 ///|
 impl Debug for MainRunLoopObserver with fn to_repr(_self) {
@@ -280,7 +280,7 @@ impl Debug for MainRunLoopObserver with fn to_repr(_self) {
 }
 
 ///|
-type NativeDisplayMode
+priv type NativeDisplayMode
 
 ///|
 priv type NativeDisplayModeList

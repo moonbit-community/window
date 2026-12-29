@@ -21,8 +21,8 @@ let modifiers_keys_mask : Int32 = 0xFF
 
 ///|
 #derive(Eq, Debug)
-pub struct ModifiersState {
-  priv bits : Int32
+struct ModifiersState {
+  bits : Int32
 }
 
 ///|
@@ -110,8 +110,8 @@ pub(all) enum ModifiersKeyState {
 
 ///|
 #derive(Eq, Debug)
-pub struct ModifiersKeys {
-  priv bits : Int32
+struct ModifiersKeys {
+  bits : Int32
 }
 
 ///|
@@ -200,9 +200,9 @@ pub fn ModifiersKeys::is_empty(self : ModifiersKeys) -> Bool {
 
 ///|
 #derive(Eq, Debug)
-pub struct Modifiers {
-  priv pressed_mods : ModifiersKeys
-  priv state : ModifiersState
+struct Modifiers {
+  pressed_mods : ModifiersKeys
+  state : ModifiersState
 }
 
 ///|

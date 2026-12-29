@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "Milky2018/window/macos"
 
 import {
@@ -15,9 +15,7 @@ pub fn monitor_ns_screen(@core.MonitorHandle) -> NSScreenHandle?
 
 // Types and methods
 #derive(@debug.Debug)
-pub struct ActiveEventLoop {
-  // private fields
-}
+type ActiveEventLoop
 pub fn ActiveEventLoop::allows_automatic_window_tabbing(Self) -> Bool
 pub fn ActiveEventLoop::available_monitors(Self) -> Array[@core.MonitorHandle]
 pub fn ActiveEventLoop::control_flow(Self) -> @core.ControlFlow
@@ -45,9 +43,7 @@ pub impl @windowing.HasDisplayHandle for ActiveEventLoop
 pub impl Show for ActiveEventLoop
 
 #derive(@debug.Debug)
-pub struct EventLoop {
-  // private fields
-}
+type EventLoop
 pub fn EventLoop::EventLoop() -> Self
 pub fn EventLoop::allows_automatic_window_tabbing(Self) -> Bool
 pub fn EventLoop::available_monitors(Self) -> Array[@core.MonitorHandle]
@@ -88,9 +84,7 @@ pub impl @windowing.HasDisplayHandle for EventLoop
 pub impl Show for EventLoop
 
 #derive(Eq, @debug.Debug)
-pub struct EventLoopBuilder {
-  // private fields
-}
+type EventLoopBuilder
 pub fn EventLoopBuilder::EventLoopBuilder() -> Self
 pub fn EventLoopBuilder::build(Self) -> EventLoop
 pub fn EventLoopBuilder::default() -> Self
@@ -109,9 +103,7 @@ pub fn EventLoopBuilder::with_platform_attributes(Self, @core.PlatformEventLoopA
 pub impl Show for EventLoopBuilder
 
 #derive(Eq, @debug.Debug)
-pub struct EventLoopProxy {
-  // private fields
-}
+type EventLoopProxy
 pub fn EventLoopProxy::equal(Self, Self) -> Bool
 pub fn EventLoopProxy::not_equal(Self, Self) -> Bool
 pub fn EventLoopProxy::output(Self, &Logger) -> Unit
@@ -131,8 +123,6 @@ pub fn KeyEquivalent::output(Self, &Logger) -> Unit
 pub fn KeyEquivalent::to_repr(Self) -> @debug.Repr
 pub fn KeyEquivalent::to_string(Self) -> String
 pub impl Show for KeyEquivalent
-
-type MainRunLoopObserver
 
 #derive(Eq, @debug.Debug)
 pub(all) enum MenuAction {
@@ -164,24 +154,14 @@ pub fn MenuItemDescriptor::to_repr(Self) -> @debug.Repr
 pub fn MenuItemDescriptor::to_string(Self) -> String
 pub impl Show for MenuItemDescriptor
 
-pub struct NSScreenHandle {
-  // private fields
-}
+type NSScreenHandle
 pub fn NSScreenHandle::drop(Self) -> Unit
 pub fn NSScreenHandle::objc_handle(Self) -> UInt64
 pub fn NSScreenHandle::to_repr(Self) -> @debug.Repr
 pub impl @debug.Debug for NSScreenHandle
 
-type NativeDisplayMode
-
-type NativeWindow
-
-type NotificationObserver
-
 #derive(Eq, @debug.Debug)
-pub struct Window {
-  // private fields
-}
+type Window
 pub fn Window::Window(EventLoop, @core.WindowAttributes) -> Self raise @core.RequestError
 pub fn Window::available_monitors(Self) -> Array[@core.MonitorHandle]
 pub fn Window::content_view_handle(Self) -> UInt64 raise @core.RequestError
