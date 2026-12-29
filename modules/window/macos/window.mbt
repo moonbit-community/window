@@ -3,31 +3,31 @@
 
 ///|
 #derive(Eq, Debug)
-pub struct Window {
-  priv id : @core.WindowId
-  priv raw_window_handle : NativeWindow
-  priv mut cursor_state : @core.Cursor
-  priv mut fullscreen_state : @core.Fullscreen?
-  priv mut ime_capabilities_state : @core.ImeCapabilities?
-  priv mut ime_surrounding_text_state : @core.ImeSurroundingText?
-  priv mut prefers_home_indicator_hidden_state : Bool
-  priv mut prefers_status_bar_hidden_state : Bool
-  priv mut preferred_screen_edges_deferring_system_gestures_state : @core.ScreenEdge
-  priv mut blur_state : Bool
-  priv disallow_hidpi_state : Bool
-  priv mut borderless_game_state : Bool
-  priv mut unified_titlebar_state : Bool
-  priv mut simple_fullscreen_state : Bool
-  priv mut simple_fullscreen_saved_style_mask_state : UInt64?
-  priv mut simple_fullscreen_saved_presentation_options_state : UInt64?
-  priv mut simple_fullscreen_saved_outer_position_state : @dpi.PhysicalPosition?
-  priv mut simple_fullscreen_saved_outer_size_state : @dpi.PhysicalSize?
-  priv mut exclusive_fullscreen_state : Bool
-  priv mut exclusive_fullscreen_display_id_state : UInt64?
-  priv mut exclusive_fullscreen_saved_mode_state : NativeDisplayMode?
-  priv mut exclusive_fullscreen_saved_style_mask_state : UInt64?
-  priv mut exclusive_fullscreen_saved_outer_position_state : @dpi.PhysicalPosition?
-  priv mut exclusive_fullscreen_saved_outer_size_state : @dpi.PhysicalSize?
+struct Window {
+  id : @core.WindowId
+  raw_window_handle : NativeWindow
+  mut cursor_state : @core.Cursor
+  mut fullscreen_state : @core.Fullscreen?
+  mut ime_capabilities_state : @core.ImeCapabilities?
+  mut ime_surrounding_text_state : @core.ImeSurroundingText?
+  mut prefers_home_indicator_hidden_state : Bool
+  mut prefers_status_bar_hidden_state : Bool
+  mut preferred_screen_edges_deferring_system_gestures_state : @core.ScreenEdge
+  mut blur_state : Bool
+  disallow_hidpi_state : Bool
+  mut borderless_game_state : Bool
+  mut unified_titlebar_state : Bool
+  mut simple_fullscreen_state : Bool
+  mut simple_fullscreen_saved_style_mask_state : UInt64?
+  mut simple_fullscreen_saved_presentation_options_state : UInt64?
+  mut simple_fullscreen_saved_outer_position_state : @dpi.PhysicalPosition?
+  mut simple_fullscreen_saved_outer_size_state : @dpi.PhysicalSize?
+  mut exclusive_fullscreen_state : Bool
+  mut exclusive_fullscreen_display_id_state : UInt64?
+  mut exclusive_fullscreen_saved_mode_state : NativeDisplayMode?
+  mut exclusive_fullscreen_saved_style_mask_state : UInt64?
+  mut exclusive_fullscreen_saved_outer_position_state : @dpi.PhysicalPosition?
+  mut exclusive_fullscreen_saved_outer_size_state : @dpi.PhysicalSize?
 }
 
 ///|

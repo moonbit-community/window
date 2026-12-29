@@ -1,9 +1,9 @@
 ///|
 #derive(Eq, Debug)
-pub struct VideoMode {
-  priv bit_depth_ : Int32?
-  priv refresh_rate_millihertz_ : Int32?
-  priv surface_size_ : @dpi.PhysicalSize
+struct VideoMode {
+  bit_depth_ : Int32?
+  refresh_rate_millihertz_ : Int32?
+  surface_size_ : @dpi.PhysicalSize
 }
 
 ///|
@@ -111,8 +111,8 @@ impl MonitorHandleProvider for SnapshotMonitorHandleProvider with fn video_modes
 }
 
 ///|
-pub struct MonitorHandle {
-  priv provider : &MonitorHandleProvider
+struct MonitorHandle {
+  provider : &MonitorHandleProvider
 }
 
 ///|

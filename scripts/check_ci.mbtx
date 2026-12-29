@@ -1,0 +1,88 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = match @env.current_dir() {
+    Some(d) => d
+    None => "."
+  }
+  while true {
+    if @fs.exists("\{dir}/moon.work") && @fs.exists("\{dir}/modules/window") {
+      return dir
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir || parent.length() == 0 {
+      return "."
+    }
+    dir = parent
+  }
+  "."
+}
+
+///|
+async fn run_step(
+  root : String,
+  program : String,
+  args : Array[String],
+) -> Unit {
+  let res = @process.run(
+    program,
+    args,
+    cwd=root,
+    stdin=Inherit,
+    stdout=Inherit,
+    stderr=Inherit,
+    accepted_exit_code=fn(_) { true },
+  )
+  if res.exit_code != 0 {
+    @env.exit(res.exit_code)
+  }
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+
+  run_step(root, "moon", ["fmt", "--check"])
+  run_step(root, "moon", ["check"])
+  run_step(root, "moon", ["check", "--warn-list", "+73", "--deny-warn"])
+  run_step(root, "moon", ["test", "--release"])
+  run_step(root, "moon", ["build"])
+  run_step(root, "moon", [
+    "run", "--target", "wasm", "scripts/check_examples_build.mbtx",
+  ])
+  run_step(root, "moon", [
+    "run", "--target", "wasm", "scripts/check_ffi_surface.mbtx",
+  ])
+  run_step(root, "moon", [
+    "run", "--target", "wasm", "scripts/check_event_loop_thread_boundary.mbtx",
+  ])
+  run_step(root, "moon", [
+    "run", "--target", "wasm", "scripts/check_monitor_thread_boundary.mbtx",
+  ])
+  run_step(root, "moon", [
+    "run", "--target", "wasm", "scripts/check_window_thread_boundary.mbtx",
+  ])
+  run_step(root, "moon", [
+    "run", "--target", "wasm", "scripts/check_workspace_architecture.mbtx",
+  ])
+
+  if @env.get_env_var("RUN_ASAN") == Some("1") {
+    run_step(root, "moon", [
+      "run", "--target", "wasm", "scripts/check_asan.mbtx",
+    ])
+  }
+
+  if @env.get_env_var("RUN_EXAMPLE_TRANSCRIPTS") == Some("1") {
+    run_step(root, "moon", [
+      "run", "--target", "wasm", "scripts/check_example_transcripts.mbtx",
+    ])
+  }
+}

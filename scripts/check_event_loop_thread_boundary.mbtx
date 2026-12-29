@@ -1,0 +1,161 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = match @env.current_dir() {
+    Some(d) => d
+    None => "."
+  }
+  while true {
+    if @fs.exists("\{dir}/moon.work") && @fs.exists("\{dir}/modules/window") {
+      return dir
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir || parent.length() == 0 {
+      return "."
+    }
+    dir = parent
+  }
+  "."
+}
+
+///|
+fn is_ident_char(ch : Char) -> Bool {
+  (ch >= 'a' && ch <= 'z') ||
+  (ch >= 'A' && ch <= 'Z') ||
+  (ch >= '0' && ch <= '9') ||
+  ch == '_'
+}
+
+///|
+fn match_entry_name(after_prefix : StringView) -> String? {
+  let names = ["try_run_app_on_demand", "try_pump_app_events", "try_run_app"]
+  for name in names {
+    if after_prefix.strip_prefix(name) is Some(rest) {
+      match rest.get_char(0) {
+        Some(ch) if is_ident_char(ch) => ()
+        _ => return Some(name)
+      }
+    }
+  }
+  None
+}
+
+///|
+fn match_strict_entry_line(line : StringView) -> String? {
+  let prefix = "pub fn[A : ApplicationHandler] EventLoop::"
+  if line.strip_prefix(prefix) is Some(rest) {
+    match_entry_name(rest)
+  } else {
+    None
+  }
+}
+
+///|
+fn match_block_entry_line(line : StringView) -> String? {
+  guard line.strip_prefix("pub fn") is Some(rest) else { return None }
+  let after_generics = if rest.strip_prefix("[") is Some(in_brackets) {
+    match in_brackets.find("]") {
+      Some(close_idx) => in_brackets[close_idx + 1:]
+      None => return None
+    }
+  } else {
+    rest
+  }
+  if after_generics.strip_prefix(" EventLoop::") is Some(after_type) {
+    match_entry_name(after_type)
+  } else {
+    None
+  }
+}
+
+///|
+fn count_occurrences(text : String, needle : String) -> Int32 {
+  let mut count = 0
+  let mut view = text[:]
+  while view.find(needle) is Some(idx) {
+    count += 1
+    view = view[idx + needle.length():]
+  }
+  count
+}
+
+///|
+fn split_doc_blocks(source : String) -> Array[String] {
+  let blocks : Array[String] = []
+  let current = StringBuilder()
+  let mut in_block = false
+  for line_view in source.split("\n") {
+    if line_view.has_prefix("///|") {
+      if in_block {
+        blocks.push(current.to_string())
+        current.reset()
+      }
+      in_block = true
+    }
+    if in_block {
+      current.write_stringview(line_view)
+      current.write_char('\n')
+    }
+  }
+  if in_block {
+    blocks.push(current.to_string())
+  }
+  blocks
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let event_loop_path = "\{root}/modules/window/macos/event_loop.mbt"
+  let content = @fs.read_text(event_loop_path)
+
+  let mut entry_count = 0
+  for line_view in content.split("\n") {
+    if match_strict_entry_line(line_view) is Some(_) {
+      entry_count += 1
+    }
+  }
+  if entry_count != 3 {
+    @stdio.stderr.text.write(
+      "expected exactly three AppKit event-loop run entry points, found \{entry_count}\n",
+    )
+    @env.exit(1)
+  }
+
+  let violations : Array[String] = []
+  for block in split_doc_blocks(content) {
+    let mut matched_name : String? = None
+    for line_view in block.split("\n") {
+      if match_block_entry_line(line_view) is Some(name) {
+        matched_name = Some(name)
+        break
+      }
+    }
+    if matched_name is Some(name) {
+      let count = count_occurrences(block, "ensure_event_loop_run_thread()")
+      if count != 1 {
+        violations.push("EventLoop::\{name} has \{count} runtime thread checks")
+      }
+    }
+  }
+
+  if violations.length() > 0 {
+    @stdio.stderr.text.write(
+      "every AppKit event-loop run entry point must check the runtime thread:\n",
+    )
+    for violation in violations {
+      @stdio.stderr.text.write("\{violation}\n")
+    }
+    @env.exit(1)
+  }
+
+  println("Event-loop thread-boundary check passed")
+}

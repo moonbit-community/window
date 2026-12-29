@@ -23,8 +23,8 @@ pub(all) enum ImePurpose {
 
 ///|
 #derive(Eq, Debug)
-pub struct ImeHint {
-  priv bits : Int32
+struct ImeHint {
+  bits : Int32
 }
 
 ///|
@@ -112,10 +112,10 @@ pub(all) suberror ImeSurroundingTextError {
 
 ///|
 #derive(Eq, Debug)
-pub struct ImeSurroundingText {
-  priv anchor : Int32
-  priv cursor : Int32
-  priv text : String
+struct ImeSurroundingText {
+  anchor : Int32
+  cursor : Int32
+  text : String
 }
 
 ///|
@@ -161,10 +161,10 @@ pub fn ImeSurroundingText::anchor(self : ImeSurroundingText) -> Int32 {
 
 ///|
 #derive(Eq, Debug)
-pub struct ImeCapabilities {
-  priv mut cursor_area : Bool
-  priv mut hint_and_purpose : Bool
-  priv mut surrounding_text : Bool
+struct ImeCapabilities {
+  mut cursor_area : Bool
+  mut hint_and_purpose : Bool
+  mut surrounding_text : Bool
 }
 
 ///|
@@ -209,8 +209,8 @@ pub(all) suberror ImeRequestError {
 
 ///|
 #derive(Eq, Debug)
-pub struct NotSupportedError {
-  priv reason : String
+struct NotSupportedError {
+  reason : String
 }
 
 ///|
@@ -227,10 +227,10 @@ pub fn NotSupportedError::reason(self : NotSupportedError) -> String {
 
 ///|
 #derive(Eq, Debug)
-pub struct OsError {
-  priv message : String
-  priv code : Int32?
-  priv domain : String?
+struct OsError {
+  message : String
+  code : Int32?
+  domain : String?
 }
 
 ///|
@@ -288,8 +288,8 @@ pub(open) trait WindowCursorHittest {
 
 ///|
 #derive(Eq, Debug)
-pub struct ActivationToken {
-  priv token : String
+struct ActivationToken {
+  token : String
 }
 
 ///|
@@ -391,9 +391,9 @@ pub impl Debug for CustomCursorHandle with fn to_repr(_self) {
 }
 
 ///|
-pub struct CustomCursor {
-  priv raw : UInt64
-  priv handle : CustomCursorHandle?
+struct CustomCursor {
+  raw : UInt64
+  handle : CustomCursorHandle?
 }
 
 ///|
@@ -526,8 +526,8 @@ pub fn OptionAsAlt::default() -> OptionAsAlt {
 
 ///|
 #derive(Eq, Debug)
-pub struct ScreenEdge {
-  priv bits : Int32
+struct ScreenEdge {
+  bits : Int32
 }
 
 ///|
@@ -582,21 +582,21 @@ pub fn ScreenEdge::bits(self : ScreenEdge) -> Int32 {
 
 ///|
 #derive(Eq, Debug)
-pub struct PlatformWindowAttributes {
-  priv mut accepts_first_mouse : Bool
-  priv mut disallow_hidpi : Bool
-  priv mut fullsize_content_view : Bool
-  priv mut has_shadow : Bool
-  priv mut movable_by_window_background : Bool
-  priv mut borderless_game : Bool
-  priv mut option_as_alt : OptionAsAlt
-  priv mut tabbing_identifier : String?
-  priv mut title_hidden : Bool
-  priv mut titlebar_hidden : Bool
-  priv mut titlebar_buttons_hidden : Bool
-  priv mut titlebar_transparent : Bool
-  priv mut unified_titlebar : Bool
-  priv mut panel : Bool
+struct PlatformWindowAttributes {
+  mut accepts_first_mouse : Bool
+  mut disallow_hidpi : Bool
+  mut fullsize_content_view : Bool
+  mut has_shadow : Bool
+  mut movable_by_window_background : Bool
+  mut borderless_game : Bool
+  mut option_as_alt : OptionAsAlt
+  mut tabbing_identifier : String?
+  mut title_hidden : Bool
+  mut titlebar_hidden : Bool
+  mut titlebar_buttons_hidden : Bool
+  mut titlebar_transparent : Bool
+  mut unified_titlebar : Bool
+  mut panel : Bool
 }
 
 ///|
@@ -850,10 +850,10 @@ pub(all) suberror BadIcon {
 
 ///|
 #derive(Eq, Debug)
-pub struct Icon {
-  priv height : Int32
-  priv rgba : Bytes
-  priv width : Int32
+struct Icon {
+  height : Int32
+  rgba : Bytes
+  width : Int32
 }
 
 ///|
@@ -891,10 +891,10 @@ pub fn Icon::rgba(self : Icon) -> Bytes {
 
 ///|
 #derive(Eq, Debug)
-pub struct WindowButtons {
-  priv mut close : Bool
-  priv mut maximize : Bool
-  priv mut minimize : Bool
+struct WindowButtons {
+  mut close : Bool
+  mut maximize : Bool
+  mut minimize : Bool
 }
 
 ///|
@@ -951,8 +951,8 @@ pub fn WindowButtons::minimize(self : WindowButtons) -> Bool {
 
 ///|
 #derive(Eq, Debug)
-pub struct WindowId {
-  priv raw : Int32
+struct WindowId {
+  raw : Int32
 }
 
 ///|
@@ -967,8 +967,8 @@ pub fn WindowId::into_raw(self : WindowId) -> Int32 {
 
 ///|
 #derive(Eq, Debug)
-pub struct ParentWindow {
-  priv raw : @windowing.RawWindowHandle
+struct ParentWindow {
+  raw : @windowing.RawWindowHandle
 }
 
 ///|
@@ -992,36 +992,36 @@ pub fn ParentWindow::into_raw(
 
 ///|
 #derive(Eq, Debug)
-pub struct WindowAttributes {
-  priv mut active : Bool
-  priv mut blur : Bool
-  priv mut clip_children : Bool
-  priv mut content_protected : Bool
-  priv mut cursor : Cursor
-  priv mut cursor_hittest : Bool
-  priv mut cursor_visible : Bool
-  priv mut decorations : Bool
-  priv mut enabled_buttons : WindowButtons
-  priv mut fullscreen : Fullscreen?
-  priv mut ime_hints : ImeHint
-  priv mut ime_purpose : ImePurpose
-  priv mut max_surface_size : @dpi.Size?
-  priv mut maximized : Bool
-  priv mut min_surface_size : @dpi.Size?
-  priv mut name : String?
-  priv mut parent_window : ParentWindow?
-  priv mut platform_attributes : PlatformWindowAttributes
-  priv mut position : @dpi.Position?
-  priv mut skip_taskbar : Bool
-  priv mut surface_size : @dpi.Size?
-  priv mut surface_resize_increments : @dpi.Size?
-  priv mut theme : Theme?
-  priv mut window_icon : Icon?
-  priv mut transparent : Bool
-  priv mut resizable : Bool
-  priv mut title : String
-  priv mut visible : Bool
-  priv mut window_level : WindowLevel
+struct WindowAttributes {
+  mut active : Bool
+  mut blur : Bool
+  mut clip_children : Bool
+  mut content_protected : Bool
+  mut cursor : Cursor
+  mut cursor_hittest : Bool
+  mut cursor_visible : Bool
+  mut decorations : Bool
+  mut enabled_buttons : WindowButtons
+  mut fullscreen : Fullscreen?
+  mut ime_hints : ImeHint
+  mut ime_purpose : ImePurpose
+  mut max_surface_size : @dpi.Size?
+  mut maximized : Bool
+  mut min_surface_size : @dpi.Size?
+  mut name : String?
+  mut parent_window : ParentWindow?
+  mut platform_attributes : PlatformWindowAttributes
+  mut position : @dpi.Position?
+  mut skip_taskbar : Bool
+  mut surface_size : @dpi.Size?
+  mut surface_resize_increments : @dpi.Size?
+  mut theme : Theme?
+  mut window_icon : Icon?
+  mut transparent : Bool
+  mut resizable : Bool
+  mut title : String
+  mut visible : Bool
+  mut window_level : WindowLevel
 }
 
 ///|

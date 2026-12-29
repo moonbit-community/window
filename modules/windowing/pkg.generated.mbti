@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "Milky2018/windowing"
 
 import {
@@ -21,27 +21,21 @@ pub impl Show for HandleError
 
 // Types and methods
 #derive(Eq, @debug.Debug)
-pub struct AppKitDisplayHandle {
-  // private fields
-}
+type AppKitDisplayHandle
 pub fn AppKitDisplayHandle::equal(Self, Self) -> Bool
 pub fn AppKitDisplayHandle::new() -> Self
 pub fn AppKitDisplayHandle::not_equal(Self, Self) -> Bool
 pub fn AppKitDisplayHandle::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
-pub struct AppKitWindowHandle {
-  // private fields
-}
+type AppKitWindowHandle
 pub fn AppKitWindowHandle::equal(Self, Self) -> Bool
 pub fn AppKitWindowHandle::new(UInt64) -> Self raise HandleError
 pub fn AppKitWindowHandle::not_equal(Self, Self) -> Bool
 pub fn AppKitWindowHandle::ns_view(Self) -> UInt64
 pub fn AppKitWindowHandle::to_repr(Self) -> @debug.Repr
 
-pub struct DisplayHandle {
-  // private fields
-}
+type DisplayHandle
 pub fn DisplayHandle::as_raw(Self) -> RawDisplayHandle raise HandleError
 pub fn DisplayHandle::from_provider(&DisplayHandleProvider) -> Self
 pub fn DisplayHandle::to_repr(Self) -> @debug.Repr
@@ -78,9 +72,7 @@ pub fn RawWindowHandle::to_string(Self) -> String
 pub impl Show for RawWindowHandle
 
 #derive(Eq, @debug.Debug)
-pub struct WaylandDisplayHandle {
-  // private fields
-}
+type WaylandDisplayHandle
 pub fn WaylandDisplayHandle::display(Self) -> UInt64
 pub fn WaylandDisplayHandle::equal(Self, Self) -> Bool
 pub fn WaylandDisplayHandle::new(UInt64) -> Self raise HandleError
@@ -88,9 +80,7 @@ pub fn WaylandDisplayHandle::not_equal(Self, Self) -> Bool
 pub fn WaylandDisplayHandle::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
-pub struct WaylandWindowHandle {
-  // private fields
-}
+type WaylandWindowHandle
 pub fn WaylandWindowHandle::equal(Self, Self) -> Bool
 pub fn WaylandWindowHandle::new(UInt64) -> Self raise HandleError
 pub fn WaylandWindowHandle::not_equal(Self, Self) -> Bool
@@ -98,9 +88,7 @@ pub fn WaylandWindowHandle::surface(Self) -> UInt64
 pub fn WaylandWindowHandle::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
-pub struct Win32WindowHandle {
-  // private fields
-}
+type Win32WindowHandle
 pub fn Win32WindowHandle::equal(Self, Self) -> Bool
 pub fn Win32WindowHandle::hinstance(Self) -> UInt64?
 pub fn Win32WindowHandle::hwnd(Self) -> UInt64
@@ -108,27 +96,21 @@ pub fn Win32WindowHandle::new(UInt64, hinstance? : UInt64) -> Self raise HandleE
 pub fn Win32WindowHandle::not_equal(Self, Self) -> Bool
 pub fn Win32WindowHandle::to_repr(Self) -> @debug.Repr
 
-pub struct WindowHandle {
-  // private fields
-}
+type WindowHandle
 pub fn WindowHandle::as_raw(Self) -> RawWindowHandle raise HandleError
 pub fn WindowHandle::from_provider(&WindowHandleProvider) -> Self
 pub fn WindowHandle::to_repr(Self) -> @debug.Repr
 pub impl @debug.Debug for WindowHandle
 
 #derive(Eq, @debug.Debug)
-pub struct WindowsDisplayHandle {
-  // private fields
-}
+type WindowsDisplayHandle
 pub fn WindowsDisplayHandle::equal(Self, Self) -> Bool
 pub fn WindowsDisplayHandle::new() -> Self
 pub fn WindowsDisplayHandle::not_equal(Self, Self) -> Bool
 pub fn WindowsDisplayHandle::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
-pub struct XcbDisplayHandle {
-  // private fields
-}
+type XcbDisplayHandle
 pub fn XcbDisplayHandle::connection(Self) -> UInt64?
 pub fn XcbDisplayHandle::equal(Self, Self) -> Bool
 pub fn XcbDisplayHandle::new(UInt64?, Int32) -> Self
@@ -137,9 +119,7 @@ pub fn XcbDisplayHandle::screen(Self) -> Int32
 pub fn XcbDisplayHandle::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
-pub struct XcbWindowHandle {
-  // private fields
-}
+type XcbWindowHandle
 pub fn XcbWindowHandle::equal(Self, Self) -> Bool
 pub fn XcbWindowHandle::new(UInt32, visual_id? : UInt32) -> Self raise HandleError
 pub fn XcbWindowHandle::not_equal(Self, Self) -> Bool
@@ -148,9 +128,7 @@ pub fn XcbWindowHandle::visual_id(Self) -> UInt32?
 pub fn XcbWindowHandle::window(Self) -> UInt32
 
 #derive(Eq, @debug.Debug)
-pub struct XlibDisplayHandle {
-  // private fields
-}
+type XlibDisplayHandle
 pub fn XlibDisplayHandle::display(Self) -> UInt64?
 pub fn XlibDisplayHandle::equal(Self, Self) -> Bool
 pub fn XlibDisplayHandle::new(UInt64?, Int32) -> Self
@@ -159,9 +137,7 @@ pub fn XlibDisplayHandle::screen(Self) -> Int32
 pub fn XlibDisplayHandle::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
-pub struct XlibWindowHandle {
-  // private fields
-}
+type XlibWindowHandle
 pub fn XlibWindowHandle::equal(Self, Self) -> Bool
 pub fn XlibWindowHandle::new(UInt64, visual_id? : UInt64) -> Self raise HandleError
 pub fn XlibWindowHandle::not_equal(Self, Self) -> Bool

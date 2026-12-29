@@ -1,7 +1,7 @@
 ///|
 #derive(Eq, Debug)
-pub struct AppKitWindowHandle {
-  priv ns_view_ : UInt64
+struct AppKitWindowHandle {
+  ns_view_ : UInt64
 }
 
 ///|
@@ -19,8 +19,8 @@ pub fn AppKitWindowHandle::ns_view(self : AppKitWindowHandle) -> UInt64 {
 
 ///|
 #derive(Eq, Debug)
-pub struct AppKitDisplayHandle {
-  priv _unit : Unit
+struct AppKitDisplayHandle {
+  _unit : Unit
 }
 
 ///|
@@ -30,9 +30,9 @@ pub fn AppKitDisplayHandle::new() -> AppKitDisplayHandle {
 
 ///|
 #derive(Eq, Debug)
-pub struct Win32WindowHandle {
-  priv hwnd_ : UInt64
-  priv hinstance_ : UInt64?
+struct Win32WindowHandle {
+  hwnd_ : UInt64
+  hinstance_ : UInt64?
 }
 
 ///|
@@ -56,8 +56,8 @@ pub fn Win32WindowHandle::hinstance(self : Win32WindowHandle) -> UInt64? {
 
 ///|
 #derive(Eq, Debug)
-pub struct WindowsDisplayHandle {
-  priv _unit : Unit
+struct WindowsDisplayHandle {
+  _unit : Unit
 }
 
 ///|
@@ -67,8 +67,8 @@ pub fn WindowsDisplayHandle::new() -> WindowsDisplayHandle {
 
 ///|
 #derive(Eq, Debug)
-pub struct WaylandWindowHandle {
-  priv surface_ : UInt64
+struct WaylandWindowHandle {
+  surface_ : UInt64
 }
 
 ///|
@@ -86,8 +86,8 @@ pub fn WaylandWindowHandle::surface(self : WaylandWindowHandle) -> UInt64 {
 
 ///|
 #derive(Eq, Debug)
-pub struct WaylandDisplayHandle {
-  priv display_ : UInt64
+struct WaylandDisplayHandle {
+  display_ : UInt64
 }
 
 ///|
@@ -105,9 +105,9 @@ pub fn WaylandDisplayHandle::display(self : WaylandDisplayHandle) -> UInt64 {
 
 ///|
 #derive(Eq, Debug)
-pub struct XlibWindowHandle {
-  priv window_ : UInt64
-  priv visual_id_ : UInt64
+struct XlibWindowHandle {
+  window_ : UInt64
+  visual_id_ : UInt64
 }
 
 ///|
@@ -131,9 +131,9 @@ pub fn XlibWindowHandle::visual_id(self : XlibWindowHandle) -> UInt64 {
 
 ///|
 #derive(Eq, Debug)
-pub struct XlibDisplayHandle {
-  priv display_ : UInt64?
-  priv screen_ : Int32
+struct XlibDisplayHandle {
+  display_ : UInt64?
+  screen_ : Int32
 }
 
 ///|
@@ -156,9 +156,9 @@ pub fn XlibDisplayHandle::screen(self : XlibDisplayHandle) -> Int32 {
 
 ///|
 #derive(Eq, Debug)
-pub struct XcbWindowHandle {
-  priv window_ : UInt32
-  priv visual_id_ : UInt32?
+struct XcbWindowHandle {
+  window_ : UInt32
+  visual_id_ : UInt32?
 }
 
 ///|
@@ -182,9 +182,9 @@ pub fn XcbWindowHandle::visual_id(self : XcbWindowHandle) -> UInt32? {
 
 ///|
 #derive(Eq, Debug)
-pub struct XcbDisplayHandle {
-  priv connection_ : UInt64?
-  priv screen_ : Int32
+struct XcbDisplayHandle {
+  connection_ : UInt64?
+  screen_ : Int32
 }
 
 ///|

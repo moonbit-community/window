@@ -25,8 +25,8 @@ pub(open) trait HasDisplayHandle {
 }
 
 ///|
-pub struct WindowHandle {
-  priv provider : &WindowHandleProvider
+struct WindowHandle {
+  provider : &WindowHandleProvider
 }
 
 ///|
@@ -49,8 +49,8 @@ pub impl Debug for WindowHandle with fn to_repr(_self) {
 }
 
 ///|
-pub struct DisplayHandle {
-  priv provider : &DisplayHandleProvider
+struct DisplayHandle {
+  provider : &DisplayHandleProvider
 }
 
 ///|

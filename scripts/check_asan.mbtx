@@ -1,0 +1,411 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+priv suberror AsanCheckError {
+  AsanCheckError(String)
+}
+
+///|
+let asan_flags : Array[String] = [
+  "-g", "-fsanitize=address", "-fno-omit-frame-pointer",
+]
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = match @env.current_dir() {
+    Some(d) => d
+    None => "."
+  }
+  while true {
+    if @fs.exists("\{dir}/moon.work") && @fs.exists("\{dir}/modules/window") {
+      return dir
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir || parent.length() == 0 {
+      return "."
+    }
+    dir = parent
+  }
+  "."
+}
+
+///|
+fn copy_env(env : Map[String, String]) -> Map[String, String] {
+  let out : Map[String, String] = Map([])
+  for k, v in env {
+    out[k] = v
+  }
+  out
+}
+
+///|
+fn expand_user(raw : String) -> String {
+  if raw == "~" {
+    match @env.get_env_var("HOME") {
+      Some(home) => home
+      None => raw
+    }
+  } else if raw.strip_prefix("~/") is Some(rest) {
+    match @env.get_env_var("HOME") {
+      Some(home) => "\{home}/\{rest}"
+      None => raw
+    }
+  } else {
+    raw
+  }
+}
+
+///|
+async fn is_regular_file(file_path : String) -> Bool {
+  if !@fs.exists(file_path) {
+    return false
+  }
+  @fs.kind(file_path, follow_symlink=true) == Regular
+}
+
+///|
+async fn which_command(name : String) -> String? {
+  if name.contains("/") {
+    if is_regular_file(name) && @fs.can_execute(name) {
+      return Some(name)
+    }
+    return None
+  }
+  let path_env = match @env.get_env_var("PATH") {
+    Some(p) => p
+    None => return None
+  }
+  for part in path_env.split(":") {
+    if part.length() == 0 {
+      continue
+    }
+    let candidate = "\{part}/\{name}"
+    if is_regular_file(candidate) && @fs.can_execute(candidate) {
+      return Some(candidate)
+    }
+  }
+  None
+}
+
+///|
+async fn command_output(
+  program : String,
+  args : Array[String],
+  environment : Map[String, String],
+) -> String {
+  let res = @process.run(
+    program,
+    args,
+    extra_env=environment,
+    inherit_env=false,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=code => code == 0,
+  )
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+async fn resolve_moon_home() -> String {
+  let home = match @env.get_env_var("MOON_HOME") {
+    Some(configured) if configured.length() > 0 =>
+      @fs.realpath(expand_user(configured))
+    _ =>
+      match which_command("moon") {
+        Some(moon_bin) => {
+          let resolved = @fs.realpath(moon_bin)
+          @path.Path(resolved).dirname().dirname().to_string()
+        }
+        None => raise AsanCheckError("moon was not found in PATH")
+      }
+  }
+  if !is_regular_file("\{home}/lib/libmoonbitrun.o") {
+    raise AsanCheckError("invalid MOON_HOME: \{home}")
+  }
+  home
+}
+
+///|
+async fn verify_compiler(
+  clang : String,
+  sdk_root : String,
+  directory : String,
+  base_env : Map[String, String],
+) -> String {
+  let source = "\{directory}/asan_probe.c"
+  let executable = "\{directory}/asan_probe"
+  @fs.write_text(
+    source,
+    "int main(void) { return 0; }\n",
+    create_mode=CreateOrTruncate,
+  )
+  let environment = copy_env(base_env)
+  environment.remove("DYLD_INSERT_LIBRARIES")
+  environment["ASAN_OPTIONS"] = "detect_leaks=0:abort_on_error=1"
+  environment["SDKROOT"] = sdk_root
+
+  let compile_args : Array[String] = []
+  for flag in asan_flags {
+    compile_args.push(flag)
+  }
+  compile_args.push(source)
+  compile_args.push("-o")
+  compile_args.push(executable)
+  let _ = @process.run(
+    clang,
+    compile_args,
+    extra_env=environment,
+    inherit_env=false,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=code => code == 0,
+  )
+
+  let probe_res = @async.with_timeout_opt(5000, async fn() {
+    @process.run(
+      executable,
+      [],
+      extra_env=environment,
+      inherit_env=false,
+      stdout=Collect,
+      stderr=Collect,
+      accepted_exit_code=code => code == 0,
+    )
+  })
+  if probe_res is None {
+    raise AsanCheckError(
+      "clang linked ASan, but its runtime did not start within five seconds",
+    )
+  }
+
+  let runtime_raw = command_output(
+    clang,
+    ["-print-file-name=libclang_rt.asan_osx_dynamic.dylib"],
+    environment,
+  )
+  let runtime = if @fs.exists(runtime_raw) {
+    @fs.realpath(runtime_raw)
+  } else {
+    runtime_raw
+  }
+  if !is_regular_file(runtime) {
+    raise AsanCheckError("ASan runtime was not found for \{clang}: \{runtime}")
+  }
+  runtime
+}
+
+///|
+async fn create_moon_home_overlay(
+  source : String,
+  destination : String,
+  clang : String,
+) -> Unit {
+  @fs.mkdir(destination)
+  let top_entries = @fs.readdir(source, include_hidden=true)
+  for entry in top_entries {
+    if entry != "lib" {
+      @fs.symlink(target="\{source}/\{entry}", "\{destination}/\{entry}")
+    }
+  }
+  let destination_lib = "\{destination}/lib"
+  @fs.mkdir(destination_lib)
+  let lib_entries = @fs.readdir("\{source}/lib", include_hidden=true)
+  for entry in lib_entries {
+    if entry != "libmoonbitrun.o" {
+      @fs.symlink(
+        target="\{source}/lib/\{entry}",
+        "\{destination_lib}/\{entry}",
+      )
+    }
+  }
+  let empty_source = "\{destination}/empty_moonbitrun.c"
+  @fs.write_text(
+    empty_source,
+    "/* Disable mimalloc for ASan. */\n",
+    create_mode=CreateOrTruncate,
+  )
+  let _ = @process.run(
+    clang,
+    ["-c", empty_source, "-o", "\{destination_lib}/libmoonbitrun.o"],
+    stdout=Inherit,
+    stderr=Inherit,
+    accepted_exit_code=code => code == 0,
+  )
+}
+
+///|
+async fn create_compiler_wrapper(wrapper_path : String) -> Unit {
+  let flags_joined = asan_flags.join(" ")
+  let script = "#!/bin/sh\nexec \"$MBW_ASAN_REAL_CC\" \{flags_joined} \"$@\"\n"
+  @fs.write_text(wrapper_path, script, create_mode=CreateOrTruncate)
+  @fs.chmod(wrapper_path, 0o755)
+}
+
+///|
+async fn walk_files(dir : String, out : Array[String]) -> Unit {
+  let entries = @fs.readdir(dir, include_hidden=true, sort=true)
+  for entry in entries {
+    let full = "\{dir}/\{entry}"
+    match @fs.kind(full, follow_symlink=false) {
+      Directory => walk_files(full, out)
+      Regular => out.push(full)
+      _ => ()
+    }
+  }
+}
+
+///|
+fn path_has_part(file_path : String, target : String) -> Bool {
+  for part in file_path.split("/") {
+    if part == target {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn path_has_part_suffix(file_path : String, suffix : String) -> Bool {
+  for part in file_path.split("/") {
+    if part.has_suffix(suffix) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+async fn verify_build(
+  build_dir : String,
+  base_env : Map[String, String],
+) -> (Int32, Int32) {
+  let all_files : Array[String] = []
+  walk_files(build_dir, all_files)
+
+  let archives : Array[String] = []
+  let executables : Array[String] = []
+  for file in all_files {
+    let p = @path.Path(file)
+    let base = p.basename()
+    let parent_name = p.dirname().basename()
+    if parent_name == "macos" &&
+      base.has_prefix("libmacos") &&
+      base.has_suffix(".a") {
+      archives.push(file)
+    }
+    if parent_name == "macos" &&
+      base.has_suffix(".exe") &&
+      path_has_part(file, "test") &&
+      !path_has_part_suffix(file, ".dSYM") &&
+      @fs.can_execute(file) {
+      executables.push(file)
+    }
+  }
+
+  if archives.length() == 0 {
+    raise AsanCheckError("ASan build did not produce the macos native archive")
+  }
+  for archive in archives {
+    let symbols = command_output("nm", ["-u", archive], base_env)
+    if !symbols.contains("asan_init") {
+      raise AsanCheckError("native stubs are not ASan-instrumented: \{archive}")
+    }
+  }
+
+  if executables.length() == 0 {
+    raise AsanCheckError("ASan build did not produce macOS test executables")
+  }
+  for executable in executables {
+    let libraries = command_output("otool", ["-L", executable], base_env)
+    if !libraries.contains("libclang_rt.asan") {
+      raise AsanCheckError("ASan runtime is not linked: \{executable}")
+    }
+    let symbols = command_output("nm", [executable], base_env)
+    if symbols.contains("_mi_malloc") {
+      raise AsanCheckError("mimalloc is still linked: \{executable}")
+    }
+  }
+
+  (archives.length(), executables.length())
+}
+
+///|
+async fn run_asan_check() -> Unit {
+  let repository = find_repo_root()
+  let base_env = @env.get_env_vars()
+  let environment = copy_env(base_env)
+  environment.remove("DYLD_INSERT_LIBRARIES")
+
+  let sdk_root = command_output(
+    "xcrun",
+    ["--sdk", "macosx", "--show-sdk-path"],
+    environment,
+  )
+  let clang = match @env.get_env_var("MBW_ASAN_CC") {
+    Some(cc) if cc.length() > 0 => cc
+    _ => command_output("xcrun", ["--find", "clang"], environment)
+  }
+
+  let temporary_path = @fs.tmpdir(prefix="window-asan-")
+  defer @fs.remove(temporary_path, recursive=true, allow_missing=true)
+  let runtime = verify_compiler(clang, sdk_root, temporary_path, environment)
+  let overlay = "\{temporary_path}/moon-home"
+  let build = "\{temporary_path}/build"
+  let wrapper = "\{temporary_path}/asan-clang"
+  create_moon_home_overlay(resolve_moon_home(), overlay, clang)
+  create_compiler_wrapper(wrapper)
+
+  let asan_options = match @env.get_env_var("MBW_ASAN_OPTIONS") {
+    Some(opts) => opts
+    None => "detect_leaks=0:abort_on_error=1:halt_on_error=1"
+  }
+  environment["ASAN_OPTIONS"] = asan_options
+  environment["MBW_ASAN_REAL_CC"] = clang
+  environment["MOON_AR"] = "/usr/bin/ar"
+  environment["MOON_CC"] = wrapper
+  environment["MOON_HOME"] = overlay
+  environment["SDKROOT"] = sdk_root
+
+  println("ASan compiler: \{clang}")
+  println("ASan runtime: \{runtime}")
+  let _ = @process.run(
+    "moon",
+    [
+      "test", "--release", "--target", "native", "--target-dir", build, "modules/window/macos",
+    ],
+    cwd=repository,
+    extra_env=environment,
+    inherit_env=false,
+    stdin=Inherit,
+    stdout=Inherit,
+    stderr=Inherit,
+    accepted_exit_code=code => code == 0,
+  )
+  let (archive_count, executable_count) = verify_build(build, base_env)
+  println("ASan-instrumented native archives: \{archive_count}")
+  println("ASan-linked test executables without mimalloc: \{executable_count}")
+  println("AddressSanitizer check passed")
+}
+
+///|
+fn main {
+  run_asan_check() catch {
+    AsanCheckError(msg) => {
+      @stdio.stderr.text.write("AddressSanitizer check failed: \{msg}\n")
+      @env.exit(1)
+    }
+    err => {
+      @stdio.stderr.text.write("AddressSanitizer check failed: \{err}\n")
+      @env.exit(1)
+    }
+  }
+}

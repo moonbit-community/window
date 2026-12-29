@@ -1,0 +1,496 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/diff",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = match @env.current_dir() {
+    Some(d) => d
+    None => "."
+  }
+  while true {
+    if @fs.exists("\{dir}/moon.work") && @fs.exists("\{dir}/modules/window") {
+      return dir
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir || parent.length() == 0 {
+      return "."
+    }
+    dir = parent
+  }
+  "."
+}
+
+///|
+fn is_ascii_digit(ch : Char) -> Bool {
+  ch >= '0' && ch <= '9'
+}
+
+///|
+fn is_ascii_hex(ch : Char) -> Bool {
+  (ch >= '0' && ch <= '9') ||
+  (ch >= 'a' && ch <= 'f') ||
+  (ch >= 'A' && ch <= 'F')
+}
+
+///|
+fn is_ascii_alpha(ch : Char) -> Bool {
+  (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+}
+
+///|
+fn is_ascii_space(ch : Char) -> Bool {
+  ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n'
+}
+
+///|
+fn is_timestamp_char(ch : Char) -> Bool {
+  is_ascii_digit(ch) ||
+  ch == 'T' ||
+  ch == ':' ||
+  ch == '+' ||
+  ch == '.' ||
+  ch == '-'
+}
+
+///|
+fn strip_ansi(text : String) -> String {
+  let chars = text.to_array()
+  let n = chars.length()
+  let out = StringBuilder()
+  let mut i = 0
+  while i < n {
+    if chars[i] == '\u{1b}' && i + 1 < n && chars[i + 1] == '[' {
+      let mut j = i + 2
+      while j < n && (is_ascii_digit(chars[j]) || chars[j] == ';') {
+        j += 1
+      }
+      if j < n && is_ascii_alpha(chars[j]) {
+        i = j + 1
+        continue
+      }
+    }
+    out.write_char(chars[i])
+    i += 1
+  }
+  out.to_string()
+}
+
+///|
+fn starts_with_word(line : StringView, word : String) -> Bool {
+  if line.strip_prefix(word) is Some(rest) {
+    match rest.get_char(0) {
+      None => true
+      Some(ch) => is_ascii_space(ch)
+    }
+  } else {
+    false
+  }
+}
+
+///|
+fn should_drop_line(line : StringView) -> Bool {
+  let trimmed_start = line.trim_start()
+  let dropped_words = [
+    "Compiling", "Finished", "Running", "Blocking", "Updating", "Downloading", "Checking",
+  ]
+  for word in dropped_words {
+    if starts_with_word(trimmed_start, word) {
+      return true
+    }
+  }
+  if line.has_prefix("Finished. moon:") {
+    return true
+  }
+  if line.has_prefix("Warning: Some diagnostics could not be rendered") {
+    return true
+  }
+  if line.has_prefix("thread 'main'") && line.contains("panicked at") {
+    return true
+  }
+  if line.has_prefix("note: run with `RUST_BACKTRACE=1`") {
+    return true
+  }
+  false
+}
+
+///|
+fn chars_match_at(chars : Array[Char], pos : Int32, word : String) -> Bool {
+  let word_chars = word.to_array()
+  if pos + word_chars.length() > chars.length() {
+    return false
+  }
+  for k in 0..<word_chars.length() {
+    if chars[pos + k] != word_chars[k] {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn strip_log_prefix(line : String) -> String {
+  let chars = line.to_array()
+  let n = chars.length()
+  let mut i = 0
+  while i < n && is_timestamp_char(chars[i]) {
+    i += 1
+  }
+  if i == 0 {
+    return line
+  }
+  let mut ws1 = i
+  while ws1 < n && is_ascii_space(chars[ws1]) {
+    ws1 += 1
+  }
+  if ws1 == i {
+    return line
+  }
+  let levels = ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"]
+  let mut level_len = 0
+  for level in levels {
+    if chars_match_at(chars, ws1, level) {
+      level_len = level.length()
+      break
+    }
+  }
+  if level_len == 0 {
+    return line
+  }
+  let after_level = ws1 + level_len
+  let mut ws2 = after_level
+  while ws2 < n && is_ascii_space(chars[ws2]) {
+    ws2 += 1
+  }
+  if ws2 == after_level {
+    return line
+  }
+  let mut colon = ws2
+  while colon < n && chars[colon] != ':' {
+    colon += 1
+  }
+  if colon == ws2 || colon >= n {
+    return line
+  }
+  let mut after_colon = colon + 1
+  while after_colon < n && is_ascii_space(chars[after_colon]) {
+    after_colon += 1
+  }
+  let out = StringBuilder()
+  for k in after_colon..<n {
+    out.write_char(chars[k])
+  }
+  out.to_string()
+}
+
+///|
+fn replace_id_assign(line : String) -> String {
+  let chars = line.to_array()
+  let n = chars.length()
+  let out = StringBuilder()
+  let mut i = 0
+  while i < n {
+    if i + 3 < n &&
+      chars[i] == 'i' &&
+      chars[i + 1] == 'd' &&
+      chars[i + 2] == '=' &&
+      is_ascii_digit(chars[i + 3]) {
+      let mut j = i + 3
+      while j < n && is_ascii_digit(chars[j]) {
+        j += 1
+      }
+      out.write_string("id=<ID>")
+      i = j
+    } else {
+      out.write_char(chars[i])
+      i += 1
+    }
+  }
+  out.to_string()
+}
+
+///|
+fn replace_window_num(line : String) -> String {
+  let chars = line.to_array()
+  let n = chars.length()
+  let out = StringBuilder()
+  let mut i = 0
+  while i < n {
+    if i + 7 < n &&
+      chars[i] == 'W' &&
+      chars[i + 1] == 'i' &&
+      chars[i + 2] == 'n' &&
+      chars[i + 3] == 'd' &&
+      chars[i + 4] == 'o' &&
+      chars[i + 5] == 'w' &&
+      (chars[i + 6] == '=' || chars[i + 6] == ' ') {
+      let sep = chars[i + 6]
+      let mut j = i + 7
+      if j < n && chars[j] == '{' {
+        j += 1
+      }
+      let digits_start = j
+      while j < n && is_ascii_digit(chars[j]) {
+        j += 1
+      }
+      if j > digits_start {
+        if j < n && chars[j] == '}' {
+          j += 1
+        }
+        out.write_string("Window")
+        out.write_char(sep)
+        out.write_string("<ID>")
+        i = j
+        continue
+      }
+    }
+    out.write_char(chars[i])
+    i += 1
+  }
+  out.to_string()
+}
+
+///|
+fn replace_window_id_paren(line : String) -> String {
+  let chars = line.to_array()
+  let n = chars.length()
+  let out = StringBuilder()
+  let mut i = 0
+  while i < n {
+    if i + 10 < n &&
+      chars[i] == 'W' &&
+      chars[i + 1] == 'i' &&
+      chars[i + 2] == 'n' &&
+      chars[i + 3] == 'd' &&
+      chars[i + 4] == 'o' &&
+      chars[i + 5] == 'w' &&
+      chars[i + 6] == 'I' &&
+      chars[i + 7] == 'd' &&
+      chars[i + 8] == '(' &&
+      is_ascii_digit(chars[i + 9]) {
+      let mut j = i + 9
+      while j < n && is_ascii_digit(chars[j]) {
+        j += 1
+      }
+      if j < n && chars[j] == ')' {
+        out.write_string("WindowId(<ID>)")
+        i = j + 1
+        continue
+      }
+    }
+    out.write_char(chars[i])
+    i += 1
+  }
+  out.to_string()
+}
+
+///|
+fn replace_hex(line : String) -> String {
+  let chars = line.to_array()
+  let n = chars.length()
+  let out = StringBuilder()
+  let mut i = 0
+  while i < n {
+    if i + 2 < n &&
+      chars[i] == '0' &&
+      chars[i + 1] == 'x' &&
+      is_ascii_hex(chars[i + 2]) {
+      let mut j = i + 2
+      while j < n && is_ascii_hex(chars[j]) {
+        j += 1
+      }
+      out.write_string("<HEX>")
+      i = j
+    } else {
+      out.write_char(chars[i])
+      i += 1
+    }
+  }
+  out.to_string()
+}
+
+///|
+fn normalize_text(raw : String) -> Array[String] {
+  let cleaned = strip_ansi(raw)
+  let lines : Array[String] = []
+  for raw_line in cleaned.split("\n") {
+    let line_view = match raw_line.strip_suffix("\r") {
+      Some(stripped) => stripped
+      None => raw_line
+    }
+    if should_drop_line(line_view) {
+      continue
+    }
+    let mut line = strip_log_prefix(line_view.to_owned())
+    line = replace_id_assign(line)
+    line = replace_window_num(line)
+    line = replace_window_id_paren(line)
+    line = replace_hex(line)
+    if line.trim().length() == 0 {
+      continue
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+async fn write_lines(file_path : String, lines : Array[String]) -> Unit {
+  let content = if lines.length() == 0 { "" } else { lines.join("\n") + "\n" }
+  @fs.write_text(file_path, content, create_mode=CreateOrTruncate)
+}
+
+///|
+async fn run_capture(
+  program : String,
+  args : Array[String],
+  cwd : String,
+  out_path : String,
+  timeout_ms : Int32,
+) -> Unit {
+  let shared = @process.redirect_to_file(out_path, create_mode=CreateOrTruncate)
+  defer shared.close()
+  let _ = @async.with_timeout_opt(timeout_ms, async fn() {
+    let _ = @process.run(
+      program,
+      args,
+      cwd~,
+      stdout=Shared(shared),
+      stderr=Shared(shared),
+      accepted_exit_code=fn(_) { true },
+    )
+  }) catch {
+    _ => None
+  }
+}
+
+///|
+fn render_unified_diff(
+  old_path : String,
+  new_path : String,
+  old_lines : Array[String],
+  new_lines : Array[String],
+) -> String {
+  let d = @diff.Diff(old=old_lines[:], new=new_lines[:])
+  let hunks = d.group(context=3)
+  let out = StringBuilder()
+  out.write_string("--- \{old_path}\n")
+  out.write_string("+++ \{new_path}\n")
+  for hunk in hunks {
+    out.write_string(hunk.header())
+    out.write_char('\n')
+    out.write_string(hunk.render(show=fn(line) { line }))
+  }
+  out.to_string()
+}
+
+///|
+fn parse_positive_int(raw : String, default : Int32) -> Int32 {
+  let trimmed = raw.trim()
+  if trimmed.length() == 0 {
+    return default
+  }
+  let mut acc = 0
+  for ch in trimmed {
+    if !is_ascii_digit(ch) {
+      return default
+    }
+    acc = acc * 10 + (ch.to_int() - '0'.to_int())
+  }
+  if acc > 0 {
+    acc
+  } else {
+    default
+  }
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let window_root = "\{root}/modules/window"
+  let upstream_root = "\{root}/winit-reference"
+  let out_dir = match @env.get_env_var("OUT_DIR") {
+    Some(dir) if dir.length() > 0 => dir
+    _ => "\{root}/_build/example-transcripts"
+  }
+  let timeout_secs = match @env.get_env_var("TIMEOUT_SECS") {
+    Some(raw) => parse_positive_int(raw, 12)
+    None => 12
+  }
+  let timeout_ms = timeout_secs * 1000
+
+  @fs.mkdir("\{out_dir}/raw", recursive=true, allow_existing=true)
+  @fs.mkdir("\{out_dir}/norm", recursive=true, allow_existing=true)
+  @fs.mkdir("\{out_dir}/diff", recursive=true, allow_existing=true)
+
+  let examples = [
+    "application", "child_window", "control_flow", "dnd", "ime", "pump_events", "run_on_demand",
+    "window", "x11_embed",
+  ]
+
+  let mut failures = 0
+  for example in examples {
+    let upstream_raw = "\{out_dir}/raw/upstream-\{example}.log"
+    let moon_raw = "\{out_dir}/raw/moon-\{example}.log"
+    let upstream_norm = "\{out_dir}/norm/upstream-\{example}.norm"
+    let moon_norm = "\{out_dir}/norm/moon-\{example}.norm"
+    let diff_out = "\{out_dir}/diff/\{example}.diff"
+
+    run_capture(
+      "cargo",
+      ["run", "-p", "winit", "--example", example],
+      upstream_root,
+      upstream_raw,
+      timeout_ms,
+    )
+    run_capture(
+      "moon",
+      ["run", "examples/\{example}", "--target", "native"],
+      window_root,
+      moon_raw,
+      timeout_ms,
+    )
+
+    let upstream_text = if @fs.exists(upstream_raw) {
+      @fs.read_text(upstream_raw)
+    } else {
+      ""
+    }
+    let moon_text = if @fs.exists(moon_raw) {
+      @fs.read_text(moon_raw)
+    } else {
+      ""
+    }
+    let upstream_lines = normalize_text(upstream_text)
+    let moon_lines = normalize_text(moon_text)
+    write_lines(upstream_norm, upstream_lines)
+    write_lines(moon_norm, moon_lines)
+
+    if upstream_lines != moon_lines {
+      let diff_text = render_unified_diff(
+        upstream_norm, moon_norm, upstream_lines, moon_lines,
+      )
+      @fs.write_text(diff_out, diff_text, create_mode=CreateOrTruncate)
+      failures += 1
+      println("transcript mismatch: \{example}")
+      println("  diff: \{diff_out}")
+    } else {
+      @fs.remove(diff_out, allow_missing=true)
+      println("transcript match: \{example}")
+    }
+  }
+
+  if failures != 0 {
+    println("example transcript check failed: \{failures} mismatch(es)")
+    @env.exit(1)
+  }
+
+  println("example transcript check passed")
+}

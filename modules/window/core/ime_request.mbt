@@ -68,12 +68,12 @@ pub fn ImeCapabilities::without_surrounding_text(
 
 ///|
 #derive(Eq, Debug)
-pub struct ImeRequestData {
-  priv mut cursor_area_position : @dpi.Position?
-  priv mut cursor_area_size : @dpi.Size?
-  priv mut hint : ImeHint?
-  priv mut purpose : ImePurpose?
-  priv mut surrounding_text : ImeSurroundingText?
+struct ImeRequestData {
+  mut cursor_area_position : @dpi.Position?
+  mut cursor_area_size : @dpi.Size?
+  mut hint : ImeHint?
+  mut purpose : ImePurpose?
+  mut surrounding_text : ImeSurroundingText?
 }
 
 ///|
@@ -222,9 +222,9 @@ pub fn ImeRequestData::into_request(self : ImeRequestData) -> ImeRequest {
 
 ///|
 #derive(Eq, Debug)
-pub struct ImeEnableRequest {
-  priv capabilities : ImeCapabilities
-  priv request_data : ImeRequestData
+struct ImeEnableRequest {
+  capabilities : ImeCapabilities
+  request_data : ImeRequestData
 }
 
 ///|

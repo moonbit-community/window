@@ -3,8 +3,8 @@
 
 ///|
 #derive(Eq, Debug)
-pub struct EventLoopProxy {
-  priv _unit : Unit
+struct EventLoopProxy {
+  _unit : Unit
 }
 
 ///|
@@ -274,23 +274,23 @@ fn activation_policy_to_native(
 
 ///|
 #derive(Debug)
-pub struct EventLoop {
-  priv did_finish_launching_observer_ : NotificationObserver?
-  priv will_terminate_observer_ : NotificationObserver?
-  priv before_waiting_observer_ : MainRunLoopObserver?
-  priv after_waiting_observer_ : MainRunLoopObserver?
+struct EventLoop {
+  did_finish_launching_observer_ : NotificationObserver?
+  will_terminate_observer_ : NotificationObserver?
+  before_waiting_observer_ : MainRunLoopObserver?
+  after_waiting_observer_ : MainRunLoopObserver?
 }
 
 ///|
 #derive(Eq, Debug)
-pub struct EventLoopBuilder {
-  priv mut platform_attributes_ : @core.PlatformEventLoopAttributes
+struct EventLoopBuilder {
+  mut platform_attributes_ : @core.PlatformEventLoopAttributes
 }
 
 ///|
 #derive(Debug)
-pub struct ActiveEventLoop {
-  priv inner : EventLoop
+struct ActiveEventLoop {
+  inner : EventLoop
 }
 
 ///|

@@ -69,11 +69,11 @@ pub fn ActivationPolicy::default() -> ActivationPolicy {
 
 ///|
 #derive(Eq, Debug)
-pub struct PlatformEventLoopAttributes {
-  priv mut activation_policy : ActivationPolicy?
-  priv mut default_menu : Bool
-  priv mut activate_ignoring_other_apps : Bool
-  priv mut any_thread : Bool
+struct PlatformEventLoopAttributes {
+  mut activation_policy : ActivationPolicy?
+  mut default_menu : Bool
+  mut activate_ignoring_other_apps : Bool
+  mut any_thread : Bool
 }
 
 ///|

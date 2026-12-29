@@ -437,8 +437,8 @@ fn available_monitors() -> Array[@core.MonitorHandle] {
 /// monitor. Existing handles remain memory-valid, but callers should resolve a
 /// new handle after a reconfiguration event instead of treating this snapshot
 /// as the current screen indefinitely.
-pub struct NSScreenHandle {
-  priv object : NativeObjcObject
+struct NSScreenHandle {
+  object : NativeObjcObject
 }
 
 ///|
